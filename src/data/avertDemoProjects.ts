@@ -4,7 +4,7 @@ import type { ProjectBackupData } from "../utils/backupRestore";
 import { generateFindingsFromAsvs, type Finding } from "../utils/findings";
 import { calculateThreatRisk, syncArchitectureThreats, type Threat } from "../utils/threatModel";
 
-const DATE = "2026-01-15T10:00:00.000Z";
+export const AVERT_DEMO_DATE = "2026-11-28T10:00:00.000Z";
 const TRACE_COLOR = "bg-indigo-50 text-indigo-700 border border-indigo-200";
 
 type Scenario = "avert-backend" | "avert-local";
@@ -194,12 +194,12 @@ export function createAvertDemoProjects(): ProjectBackupData[] {
     const { requirements, findings, triageAnswers } = buildRequirements(model, threats, scenario);
     return {
       version: "1.1",
-      exportedAt: DATE,
+      exportedAt: AVERT_DEMO_DATE,
       project: {
         id: `demo-${scenario}`, demoScenario: scenario,
         name: backend ? "DEMO: AVERT – hypotetický PHP backend" : "DEMO: AVERT – lokálna statická aplikácia",
         systemType: "web", asvsLevel: "2", businessOwners: "Ukážkový vlastník",
-        createdAt: DATE, status: "Draft", currentVersion: "1.0", versions: [],
+        createdAt: AVERT_DEMO_DATE, status: "Draft", currentVersion: "1.0", versions: [],
       },
       context: {
         businessPurpose: backend

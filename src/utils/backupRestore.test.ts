@@ -203,6 +203,51 @@ test("a failed demo marker write does not create duplicates on retry", () => {
   assert.equal(JSON.parse(storage.getItem("atap_analyses")!).length, 4);
 });
 
+test("existing demo dates are corrected without changing other project data", () => {
+  const oldDate = "2026-01-15T10:00:00.000Z";
+  const projects = [
+    { id: "local", demoScenario: "avert-local", createdAt: oldDate, name: "Edited demo" },
+    { id: "backend", demoScenario: "avert-backend", createdAt: oldDate },
+    { id: "custom-date", demoScenario: "avert-local", createdAt: "2026-02-01T10:00:00.000Z" },
+    { id: "other", createdAt: oldDate },
+  ];
+  storage.setItem("atap_analyses", JSON.stringify(projects));
+  storage.setItem("atap_avert_demo_projects_installed_v1", "1");
+  storage.setItem("atap_findings_local", JSON.stringify(findings));
+  assert.equal(ensureAvertDemoProjects("sk").success, true);
+  const updated = JSON.parse(storage.getItem("atap_analyses")!);
+  assert.deepEqual(updated, projects.map((project, index) =>
+    index < 2 ? { ...project, createdAt: "2026-11-28T10:00:00.000Z" } : project
+  ));
+  assert.deepEqual(JSON.parse(storage.getItem("atap_findings_local")!), findings);
+  assert.deepEqual(events, ["storage_workspace_update"]);
+  assert.equal(ensureAvertDemoProjects("sk").success, true);
+  assert.deepEqual(events, ["storage_workspace_update"]);
+});
+
+test("failed demo date correction reports the error and can be retried", () => {
+  const projects = [{ id: "local", demoScenario: "avert-local", createdAt: "2026-01-15T10:00:00.000Z" }];
+  storage.setItem("atap_analyses", JSON.stringify(projects));
+  storage.setItem("atap_avert_demo_projects_installed_v1", "1");
+  storage.failOnceForKey = "atap_analyses";
+  const result = ensureAvertDemoProjects("sk");
+  assert.equal(result.success, false);
+  assert.ok(result.error);
+  assert.deepEqual(JSON.parse(storage.getItem("atap_analyses")!), projects);
+  assert.equal(ensureAvertDemoProjects("sk").success, true);
+  assert.equal(JSON.parse(storage.getItem("atap_analyses")!)[0].createdAt, "2026-11-28T10:00:00.000Z");
+});
+
+test("demo date correction does not overwrite an invalid project list", () => {
+  for (const raw of ["", "not-json", "{}"]) {
+    storage.setItem("atap_analyses", raw);
+    const result = ensureAvertDemoProjects("sk");
+    assert.equal(result.success, false);
+    assert.ok(result.error);
+    assert.equal(storage.getItem("atap_analyses"), raw);
+  }
+});
+
 test("categorization answers survive backup and restore, while older backups preserve existing answers", () => {
   seedProjects();
   const answers = { "cat-1-data-type": "internal-pii" };

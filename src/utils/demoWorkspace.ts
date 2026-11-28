@@ -1,10 +1,34 @@
-import { createAvertDemoProjects } from "../data/avertDemoProjects";
+import { AVERT_DEMO_DATE, createAvertDemoProjects } from "../data/avertDemoProjects";
 import { restoreBackup, type FullBackupArchive, type RestoreResult } from "./backupRestore";
 import type { ReportLanguage } from "./reportLanguage";
+import { notifyWorkspaceUpdate } from "./storage";
 
 export type DemoScenario = "avert-backend" | "avert-local";
 
 const INSTALL_MARKER = "atap_avert_demo_projects_installed_v1";
+const ORIGINAL_DEMO_DATE = "2026-01-15T10:00:00.000Z";
+
+function correctDemoDates(): void {
+  const raw = localStorage.getItem("atap_analyses");
+  if (raw === null) return;
+  const projects: unknown = JSON.parse(raw);
+  if (!Array.isArray(projects) || projects.some(item => !item || typeof item !== "object" || Array.isArray(item))) {
+    throw new Error("Invalid project list");
+  }
+  let changed = false;
+  const updated = projects.map(project => {
+    if ((project.demoScenario === "avert-backend" || project.demoScenario === "avert-local") &&
+        project.createdAt === ORIGINAL_DEMO_DATE) {
+      changed = true;
+      return { ...project, createdAt: AVERT_DEMO_DATE };
+    }
+    return project;
+  });
+  if (changed) {
+    localStorage.setItem("atap_analyses", JSON.stringify(updated));
+    notifyWorkspaceUpdate();
+  }
+}
 
 function installMissingDemos(language: ReportLanguage, scenario?: DemoScenario): RestoreResult {
   try {
@@ -46,6 +70,7 @@ function installMissingDemos(language: ReportLanguage, scenario?: DemoScenario):
 
 export function ensureAvertDemoProjects(language: ReportLanguage): RestoreResult {
   try {
+    correctDemoDates();
     if (localStorage.getItem(INSTALL_MARKER) === "1") {
       return { success: true, importedCount: 0, projectNames: [] };
     }
@@ -54,12 +79,12 @@ export function ensureAvertDemoProjects(language: ReportLanguage): RestoreResult
     localStorage.setItem(INSTALL_MARKER, "1");
     return result;
   } catch (error) {
-    console.error("Failed to record demo project installation", error);
+    console.error("Failed to update demo projects", error);
     return {
       success: false,
       importedCount: 0,
       projectNames: [],
-      error: language === "sk" ? "Nepodarilo sa uložiť stav ukážkových projektov. Skontrolujte lokálne úložisko." : "Could not save the example project installation state. Check local storage.",
+      error: language === "sk" ? "Nepodarilo sa aktualizovať ukážkové projekty. Skontrolujte lokálne úložisko." : "Could not update the example projects. Check local storage.",
     };
   }
 }

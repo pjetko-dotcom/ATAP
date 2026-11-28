@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { asvsRequirements, asvsTriageQuestions, getRequirementsForTriage, type ASVSRequirement } from "../data/asvsData";
-import { createAvertDemoProjects } from "../data/avertDemoProjects";
+import { AVERT_DEMO_DATE, createAvertDemoProjects } from "../data/avertDemoProjects";
 import { evaluateProjectCategorization, projectCategorizationQuestions } from "../data/projectCategorizationData";
 import type { ArchComponent, DataFlow, TrustZone } from "../components/ArchitectureModel";
 import { calculateAsvsCoverage } from "./asvsMetrics";
@@ -21,6 +21,8 @@ test("demo factory is deterministic, independent and does not access storage", (
     const second = createAvertDemoProjects();
     assert.deepEqual(first, second);
     assert.deepEqual(first.map(item => item.project.demoScenario), ["avert-backend", "avert-local"]);
+    assert.ok(first.every(item => item.project.createdAt === AVERT_DEMO_DATE && item.exportedAt === AVERT_DEMO_DATE));
+    assert.equal(AVERT_DEMO_DATE, "2026-11-28T10:00:00.000Z");
     assert.equal(new Set(first.map(item => item.project.id)).size, 2);
     first[0].project.name = "Changed";
     assert.notEqual(first[0].project.name, second[0].project.name);
