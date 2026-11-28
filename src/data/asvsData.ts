@@ -30,7 +30,7 @@ export interface ASVSRequirement {
   title: string;
   description: string;
   level: number;
-  status: "Implemented" | "Partial" | "Missing" | "N/A";
+  status: "Implemented" | "Partial" | "Missing" | "N/A" | "Pending";
   traceability: { id: string; color: string }[];
   notes: string;
   triageReason?: string;

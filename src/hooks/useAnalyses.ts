@@ -16,6 +16,7 @@ export interface Analysis {
   status: string; // "Draft" | "Final" | "In Review"
   currentVersion: string; // e.g. "1.0" or "1.1"
   versions?: AnalysisVersionSnapshot[];
+  demoScenario?: "avert-backend" | "avert-local";
 }
 
 const STORAGE_KEY = 'atap_analyses';

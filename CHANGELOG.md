@@ -1,0 +1,58 @@
+# História zmien
+
+Zmeny sú zoradené od najnovšej verzie. Priebežné zmeny sa zaznamenávajú do sekcie **Nevydané** a pri vydaní sa presunú pod číslo príslušnej verzie.
+
+## Nevydané
+
+Zatiaľ bez zmien.
+
+## 1.3.5 — 2026-11-28
+
+### Pridané
+
+- Dve upraviteľné ukážkové analýzy AVERT: statická aplikácia s lokálnym úložiskom a manuálnymi JSON zálohami a modelovaný návrh PHP API s MariaDB. Súčasťou sú kontext, DFD, STRIDE, riziká, ASVS L2 a prepojené zistenia.
+- Sekcia ukážkových projektov na Prehľade. Ukážky sa jednorazovo pridajú do lokálneho úložiska bez prepísania existujúcich projektov; po odstránení ich možno znovu pridať.
+- Stav a filter ASVS **Na posúdenie (Pending)** pre nevyhodnotené kontroly.
+- Priebežná história zmien a testy ukážok, väzieb a obnovy.
+
+### Zmenené a opravené
+
+- ASVS ponúka zbalenie prehľadu a panelu kapitol; na nižších obrazovkách je prehľad predvolene skrytý. Komponenty v detailoch ASVS a kontextovom paneli pochádzajú z príslušného modelu DFD. Pridané odkazy zo zistení na požiadavky ASVS a z kontextového panela na komponenty DFD.
+- Pri prepínaní projektov sa pracovný priestor načíta pre správny projekt a neprepisuje architektúru predchádzajúcimi dátami.
+- JSON zálohy obsahujú aj odpovede kategorizácie. Pri prepise staršou zálohou bez týchto odpovedí sa existujúce odpovede zachovajú; staršie verzie aplikácie ich nemusia obnoviť.
+- Websupport build pred zostavením čistí lokálny `public/assets/`; ostatný obsah `public/` nemaže, no `index.html` a `.htaccess` prepíše. Server sa tým automaticky nemení.
+- Zosúladená verzia v Electron preload bridge a doplnená kontrola zhody s manifestom.
+
+Ukážky sú pracovné predpoklady, nie vykonaný audit ani potvrdenie súladu. PHP backend a databáza sú návrh, nie implementácia; TLS 1.3 a CSP treba overiť pri skutočnom nasadení. Údaje projektov sú lokálne v prehliadači a treba ich zálohovať.
+
+### Už zahrnuté po 1.3.1
+
+- Prísnejšie Apache hlavičky a obmedzenie známych crawlerov pre Websupport.
+- Vizuálna mapa komponentov a dátových tokov v sprievodcovi pre vývojárov.
+
+## 1.3.1 — 2026-11-28
+
+- JSON zálohy zahŕňajú zistenia a ich stavy; staršie zálohy zostávajú podporované.
+- Statický build pre Apache a nasadenie do `/avert/`.
+- Spresnené voľby exportov, výpočty a manažérsky report vrátane vysvetlenia rozsahu a obmedzení.
+
+## 1.3.0 — 2026-11-28
+
+- Dvojjazyčná SPA príručka s rozbaľovacími sekciami, vzájomnými odkazmi a vysvetlením celého pracovného postupu vrátane DFD, STRIDE a všetkých kapitol ASVS.
+
+## 1.2.1 — 2026-11-27
+
+- Zjednotené posuvníky a slovenská terminológia „zistenia a nedostatky“.
+
+## 1.2.0 — 2026-11-27
+
+- Prepínanie rozhrania a nápovede medzi slovenčinou a angličtinou a samostatná voľba jazyka reportov.
+- Názvy kapitol a oficiálne požiadavky ASVS zostávajú v angličtine; používateľské údaje sa automaticky neprekladajú.
+
+## 1.1.0 — 2026-11-27
+
+- Zlepšenia priebehu analýzy, ukladania, dostupnosti DFD a väzieb medzi komponentmi, hrozbami a ASVS.
+
+## 1.0.0 — 2026-11-24
+
+- Premenovanie aplikácie na AVERT so zachovaním kompatibility existujúcich lokálnych dát.

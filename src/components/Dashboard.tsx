@@ -4,7 +4,7 @@
  * 
  * @module Dashboard
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Trash2, Pencil, ShieldAlert, CheckCircle, FileText, LayoutTemplate, Activity, Database, ArrowRight, Circle, CheckCircle2 } from "lucide-react";
 import { useAnalyses } from "../hooks/useAnalyses";
@@ -13,6 +13,7 @@ import { BackupRestoreModal } from "./BackupRestoreModal";
 import { getInitialThreatsForAnalysis, summarizeThreats, type RiskLevel, type ThreatStatus } from "../utils/threatModel";
 import { calculateAsvsCoverage } from "../utils/asvsMetrics";
 import { useLanguage } from "../context/LanguageContext";
+import { addAvertDemoProject, ensureAvertDemoProjects, type DemoScenario } from "../utils/demoWorkspace";
 
 interface AnalysisMetrics {
   totalOpenThreats: number;
@@ -138,6 +139,23 @@ export function Dashboard() {
   const { analyses, deleteAnalysis } = useAnalyses();
   const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
+  const [demoMessage, setDemoMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    const result = ensureAvertDemoProjects(language);
+    if (!result.success) {
+      setDemoMessage({ type: "error", text: result.error || t("Ukážky sa nepodarilo pridať.", "Could not add the examples.") });
+    }
+  }, [language, t]);
+
+  const addExample = (scenario: DemoScenario) => {
+    const result = addAvertDemoProject(scenario, language);
+    setDemoMessage(result.success
+      ? { type: "success", text: result.importedCount
+        ? t("Ukážkový projekt bol pridaný.", "The example project was added.")
+        : t("Ukážkový projekt už existuje.", "The example project already exists.") }
+      : { type: "error", text: result.error || t("Ukážku sa nepodarilo pridať.", "Could not add the example.") });
+  };
 
   // Compute aggregated stats
   let totalOpenFindings = 0;
@@ -189,6 +207,55 @@ export function Dashboard() {
           <h1 className="text-2xl font-extrabold text-slate-800 tracking-tight">{t("Prehľad bezpečnostných hodnotení", "Security Assessment Dashboard")}</h1>
           <p className="text-slate-500 text-sm mt-1">{t("Prepojte návrhy architektúry s požiadavkami ASVS 5.0 a registrami hrozieb STRIDE.", "Cross-reference software architecture designs with ASVS 5.0 compliance checklists and STRIDE threat registers.")}</p>
         </div>
+
+        <details className="mb-6 rounded-xl border border-blue-200 bg-white">
+          <summary className="cursor-pointer rounded-xl px-5 py-4 font-bold text-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+            {t("Ukážkové projekty", "Example projects")}
+          </summary>
+          <div className="border-t border-blue-100 px-5 py-4 text-sm text-slate-700">
+            <p>{t(
+              "Vzorové údaje a návrhy nie sú overením skutočného nasadenia. PHP backend je hypotetický návrh; obe analýzy vychádzajú z predpokladov TLS 1.3 a CSP.",
+              "Example data and proposals do not verify a real deployment. The PHP backend is a hypothetical design; both assessments assume TLS 1.3 and CSP."
+            )}</p>
+            <ul className="mt-3 space-y-3">
+              {analyses.some(analysis => analysis.id === "1") && (
+                <li>
+                  <Link to="/analysis/1/context" className="font-semibold text-blue-700 hover:underline">
+                    Retail Banking API v2.4
+                  </Link>
+                  <span className="text-slate-600"> — {t("pôvodná ukážková analýza", "original example assessment")}</span>
+                </li>
+              )}
+              {([
+                { scenario: "avert-backend" as const, label: t("AVERT s PHP backendom", "AVERT with PHP backend"), description: t("navrhovaný backend a databáza", "proposed backend and database") },
+                { scenario: "avert-local" as const, label: t("AVERT s lokálnym úložiskom", "AVERT with local storage"), description: t("prehliadač a manuálne JSON zálohy", "browser storage and manual JSON backups") },
+              ]).map(example => {
+                const project = analyses.find(analysis => analysis.demoScenario === example.scenario);
+                return (
+                  <li key={example.scenario}>
+                    {project ? (
+                      <Link to={`/analysis/${project.id}/context`} className="font-semibold text-blue-700 hover:underline">{project.name}</Link>
+                    ) : (
+                      <button type="button" onClick={() => addExample(example.scenario)} className="font-semibold text-blue-700 underline hover:text-blue-900">
+                        {t("Pridať", "Add")}: {example.label}
+                      </button>
+                    )}
+                    <span className="text-slate-600"> — {example.description}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-3 text-xs text-slate-600">{t(
+              "Ukážky sú bežné upraviteľné lokálne projekty. Ak ich odstránite, môžete ich tu znovu pridať bez prepísania ostatných projektov.",
+              "Examples are editable local projects. If deleted, you can add them here again without overwriting other projects."
+            )}</p>
+          </div>
+        </details>
+        {demoMessage && (
+          <p role={demoMessage.type === "error" ? "alert" : "status"} className={`mb-6 rounded-lg p-3 text-sm ${demoMessage.type === "error" ? "bg-red-50 text-red-800" : "bg-green-50 text-green-800"}`}>
+            {demoMessage.text}
+          </p>
+        )}
 
         {analyses.length === 0 && (
           <div className="mb-8 rounded-xl border border-blue-200 bg-blue-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -264,6 +331,9 @@ export function Dashboard() {
                       >
                         {analysis.name || t("Analýza bez názvu", "Untitled Analysis")}
                       </Link>
+                      {(analysis.id === "1" || analysis.demoScenario) && (
+                        <span className="ml-2 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-800">{t("Ukážka", "Example")}</span>
+                      )}
                       <p className="text-xs text-slate-400 mt-0.5">{t("Vytvorené", "Created on")} {new Date(analysis.createdAt).toLocaleDateString(language === "sk" ? "sk-SK" : "en-GB")}</p>
                     </td>
                     <td className="px-6 py-4 text-center">

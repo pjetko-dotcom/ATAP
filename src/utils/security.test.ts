@@ -37,6 +37,12 @@ import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { evaluateProjectCategorization, projectCategorizationQuestions } from "../data/projectCategorizationData";
 import { englishCategorizationQuestions } from "../data/projectCategorizationEnglish";
 
+test("Electron preload version matches the application manifest", () => {
+  const manifest: { version: string } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+  const preload = readFileSync(new URL("../../electron/preload.cjs", import.meta.url), "utf8");
+  assert.equal(preload.match(/appVersion:\s*['"]([^'"]+)['"]/)?.[1], manifest.version);
+});
+
 class MemoryStorage {
   private readonly data = new Map<string, string>();
   failOnceForKey: string | null = null;

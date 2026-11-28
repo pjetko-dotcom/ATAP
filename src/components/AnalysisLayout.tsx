@@ -10,9 +10,10 @@ import { Link, Outlet, useParams } from "react-router-dom";
 import { useAnalyses } from "../hooks/useAnalyses";
 import { ASVSRequirement, asvsRequirements } from "../data/asvsData";
 import { 
-  Shield, Database, LayoutTemplate, Activity, DollarSign, Bell, 
+  Shield, Database, LayoutTemplate, Activity,
   PanelRight, X, Pin, PinOff, ChevronLeft, Save, Check,
-  GitBranch, Lock, History, Scale, Sparkles, ChevronDown, ArrowRight, Eye, MoreHorizontal
+  GitBranch, Lock, History, Scale, Sparkles, ChevronDown, ArrowRight, Eye, MoreHorizontal,
+  type LucideIcon
 } from "lucide-react";
 import { AnalysisVersionProvider, useAnalysisVersion } from "../context/AnalysisVersionContext";
 import { FinalizeVersionModal } from "./FinalizeVersionModal";
@@ -25,13 +26,12 @@ import { getCurrentUserName } from "../utils/activityLog";
 import { calculateAsvsCoverage } from "../utils/asvsMetrics";
 import { useLanguage } from "../context/LanguageContext";
 
-const COMPONENT_ICONS: Record<string, React.ComponentType<any>> = {
-  "Frontend App": LayoutTemplate,
-  "API Gateway": Shield,
-  "Auth Service": Shield,
-  "Main Database": Database,
-  "Payment Gateway": DollarSign,
-  "Notification Service": Bell,
+const COMPONENT_ICONS: Record<string, LucideIcon> = {
+  client: LayoutTemplate,
+  api_gateway: Shield,
+  service: Activity,
+  database: Database,
+  external: ArrowRight,
 };
 
 const statusStyles: Record<string, string> = {
@@ -240,15 +240,12 @@ function AnalysisLayoutInner() {
     },
   ];
 
-  // Components mapping for Right Sidebar
-  const componentsList = [
-    { id: "Frontend App", name: "Frontend App", type: "Client Application", status: "Active" },
-    { id: "API Gateway", name: "API Gateway", type: "Gateway / Reverse Proxy", status: "Active" },
-    { id: "Auth Service", name: "Auth Service", type: "OAuth2 / OIDC Provider", status: "Active" },
-    { id: "Main Database", name: "Main Database", type: "PostgreSQL Database", status: "Active" },
-    { id: "Payment Gateway", name: "Payment Gateway", type: "External Provider", status: "Active" },
-    { id: "Notification Service", name: "Notification Service", type: "Message Queue / Worker", status: "Active" },
-  ].map(comp => {
+  const sidebarArchitecture = isHistorical ? activeSnapshot?.data?.architecture : architectureData;
+  const storedComponents: unknown = sidebarArchitecture?.components;
+  const componentsList = (Array.isArray(storedComponents) ? storedComponents : [])
+    .filter((comp): comp is { id: string; name: string; type?: string; tech?: string } =>
+      comp !== null && typeof comp === "object" && typeof comp.id === "string" && typeof comp.name === "string"
+    ).map(comp => {
     const linkedReqs = displayReqs.filter(r => 
       r.traceability && r.traceability.some(t => t.id === comp.id)
     );
@@ -520,6 +517,14 @@ function AnalysisLayoutInner() {
         </div>
       </header>
 
+      {currentAnalysis.demoScenario && (
+        <div className="shrink-0 border-b border-blue-200 bg-blue-50 px-4 py-2 text-xs text-blue-900 md:px-8">
+          {currentAnalysis.demoScenario === "avert-backend"
+            ? t("Ukážka: PHP backend je navrhovaný scenár, nie existujúca implementácia. Kontroly a nastavenia treba overiť.", "Example: the PHP backend is a proposed scenario, not an existing implementation. Controls and settings require verification.")
+            : t("Ukážka: údaje a bezpečnostné predpoklady treba overiť pre skutočné nasadenie.", "Example: data and security assumptions must be verified for the actual deployment.")}
+        </div>
+      )}
+
       {/* Historical Read-only Banner */}
       {isHistorical && (
         <div className="bg-amber-50 border-b border-amber-200 px-4 md:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900 shrink-0">
@@ -550,7 +555,7 @@ function AnalysisLayoutInner() {
       {/* Content Grid */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
         {/* Workspace */}
-        <section className="flex-1 p-3 sm:p-4 md:p-6 flex flex-col overflow-y-auto min-h-0 z-0 custom-scrollbar">
+        <section className="flex-1 p-3 sm:p-4 md:p-6 flex flex-col overflow-y-auto min-h-0 custom-scrollbar">
           <nav aria-label={t("Pokrok analýzy", "Analysis progress")} className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5 shrink-0">
             {progressSteps.map(step => (
               <Link
@@ -569,7 +574,9 @@ function AnalysisLayoutInner() {
               </Link>
             ))}
           </nav>
-          <Outlet />
+          <div className="min-h-[32rem] flex-1">
+            <Outlet key={currentAnalysis.id} />
+          </div>
         </section>
 
         {/* Right Info Panel Mobile Overlay */}
@@ -653,18 +660,30 @@ function AnalysisLayoutInner() {
               <div>
                 <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">{t("Komponenty systému", "System Components")}</h4>
                 <div className="space-y-2">
+                  {componentsList.length === 0 && (
+                    <p className="text-xs text-slate-500">{t("V modeli zatiaľ nie sú uložené žiadne komponenty.", "No components are saved in the model yet.")}</p>
+                  )}
                   {componentsList.map(comp => {
-                    const IconComponent = COMPONENT_ICONS[comp.name] || Shield;
+                    const IconComponent = COMPONENT_ICONS[comp.type || ""] || Shield;
                     return (
-                      <div key={comp.id} className="p-2.5 rounded border border-slate-200 hover:border-slate-300 transition-colors bg-white">
+                      <div key={comp.id} className="p-2.5 rounded border border-slate-200 bg-white">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-2">
                             <div className="p-1.5 bg-slate-100 rounded text-slate-600">
                               <IconComponent size={14} />
                             </div>
                             <div>
-                              <p className="text-xs font-semibold text-slate-800">{comp.name}</p>
-                              <p className="text-[10px] text-slate-400">{comp.type}</p>
+                              {isHistorical ? (
+                                <p className="text-xs font-semibold text-slate-800">{comp.name}</p>
+                              ) : (
+                                <Link
+                                  to={`/analysis/${currentAnalysis.id}/architecture?component=${encodeURIComponent(comp.id)}`}
+                                  className="text-xs font-semibold text-blue-700 hover:underline"
+                                >
+                                  {comp.name}
+                                </Link>
+                              )}
+                              {comp.tech && <p className="text-[10px] text-slate-500">{comp.tech}</p>}
                             </div>
                           </div>
                           <span className="text-[10px] font-medium px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded">

@@ -9,6 +9,7 @@ import {
   validateBackup,
 } from "./backupRestore";
 import type { Finding } from "./findings";
+import { addAvertDemoProject, ensureAvertDemoProjects } from "./demoWorkspace";
 
 class MemoryStorage {
   readonly data = new Map<string, string>();
@@ -160,4 +161,60 @@ test("failed overwrite rolls back findings together with other project data", ()
   assert.equal(restoreBackup(JSON.stringify(backup), "overwrite").success, false);
   assert.deepEqual([...storage.data].sort(), before.sort());
   assert.deepEqual(events, []);
+});
+
+test("demo installation preserves existing projects, runs once and permits deliberate re-adding", () => {
+  seedProjects();
+  const original = storage.getItem("atap_findings_p1");
+  assert.equal(ensureAvertDemoProjects("sk").importedCount, 2);
+  const all = JSON.parse(storage.getItem("atap_analyses")!);
+  assert.equal(all.length, 4);
+  assert.equal(storage.getItem("atap_findings_p1"), original);
+  assert.equal(ensureAvertDemoProjects("sk").importedCount, 0);
+
+  const removed = all.find((project: { demoScenario?: string }) => project.demoScenario === "avert-local");
+  storage.setItem("atap_analyses", JSON.stringify(all.filter((project: { id: string }) => project.id !== removed.id)));
+  assert.equal(ensureAvertDemoProjects("sk").importedCount, 0);
+  assert.equal(addAvertDemoProject("avert-local", "sk").importedCount, 1);
+  assert.equal(addAvertDemoProject("avert-local", "sk").importedCount, 0);
+  const restored = JSON.parse(storage.getItem("atap_analyses")!);
+  assert.equal(restored.length, 4);
+  assert.notEqual(restored.find((project: { demoScenario?: string }) => project.demoScenario === "avert-local").id, removed.id);
+  assert.equal(storage.getItem("atap_findings_p1"), original);
+});
+
+test("failed demo installation rolls back and can be retried", () => {
+  seedProjects();
+  const before = [...storage.data];
+  storage.failOnceForKey = "atap_analyses";
+  const failed = ensureAvertDemoProjects("en");
+  assert.equal(failed.success, false);
+  assert.ok(failed.error);
+  assert.deepEqual([...storage.data].sort(), before.sort());
+  assert.equal(ensureAvertDemoProjects("en").importedCount, 2);
+});
+
+test("a failed demo marker write does not create duplicates on retry", () => {
+  seedProjects();
+  storage.failOnceForKey = "atap_avert_demo_projects_installed_v1";
+  assert.equal(ensureAvertDemoProjects("en").success, false);
+  assert.equal(JSON.parse(storage.getItem("atap_analyses")!).length, 4);
+  assert.equal(ensureAvertDemoProjects("en").importedCount, 0);
+  assert.equal(JSON.parse(storage.getItem("atap_analyses")!).length, 4);
+});
+
+test("categorization answers survive backup and restore, while older backups preserve existing answers", () => {
+  seedProjects();
+  const answers = { "cat-1-data-type": "internal-pii" };
+  storage.setItem("atap_project_categorization_p1", JSON.stringify(answers));
+  const backup = getProjectBackupObject("p1")!;
+  assert.deepEqual(backup.categorizationAnswers, answers);
+  assert.equal(restoreBackup(JSON.stringify(backup), "new_id").success, true);
+  const clone = JSON.parse(storage.getItem("atap_analyses")!)[0];
+  assert.deepEqual(JSON.parse(storage.getItem(`atap_project_categorization_${clone.id}`)!), answers);
+
+  delete backup.categorizationAnswers;
+  assert.equal(restoreBackup(JSON.stringify(backup), "overwrite").success, true);
+  assert.deepEqual(JSON.parse(storage.getItem("atap_project_categorization_p1")!), answers);
+  assert.ok(validateBackup(JSON.stringify({ ...backup, categorizationAnswers: { x: 42 } })));
 });

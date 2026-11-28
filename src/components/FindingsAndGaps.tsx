@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { FileText, ShieldAlert, CheckCircle, AlertTriangle, ArrowRight } from "lucide-react";
 import { asvsRequirements, asvsChapters, ASVSRequirement } from "../data/asvsData";
 import { HelpTooltip } from "./HelpTooltip";
@@ -104,7 +104,7 @@ export function FindingsAndGaps() {
             typeof (item as Record<string, unknown>).title === "string" &&
             typeof (item as Record<string, unknown>).description === "string" &&
             typeof (item as Record<string, unknown>).level === "number" &&
-            ["Implemented", "Partial", "Missing", "N/A"].includes((item as Record<string, unknown>).status as string)
+            ["Implemented", "Partial", "Missing", "N/A", "Pending"].includes((item as Record<string, unknown>).status as string)
           )
         ) {
           throw new Error("Stored ASVS requirements have an invalid format.");
@@ -279,7 +279,15 @@ export function FindingsAndGaps() {
                       </span>
                     </td>
                     <td className="px-6 py-4 font-mono text-xs text-slate-500 align-top font-bold">
-                      {finding.asvsRef}
+                      {analysisId && asvsRequirements.some(requirement => requirement.id === finding.asvsRef) ? (
+                        <Link
+                          to={`/analysis/${analysisId}/asvs?chapter=${chapterNum}&search=${encodeURIComponent(finding.asvsRef)}`}
+                          aria-label={t(`Otvoriť požiadavku ASVS ${finding.asvsRef}`, `Open ASVS requirement ${finding.asvsRef}`)}
+                          className="text-blue-700 hover:underline"
+                        >
+                          {finding.asvsRef}
+                        </Link>
+                      ) : finding.asvsRef}
                     </td>
                   </tr>
                 );

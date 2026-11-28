@@ -10,15 +10,6 @@ export interface AuditLog {
   time: string;
 }
 
-const DEFAULT_COMPONENTS = [
-  { id: "Frontend App", color: "bg-indigo-50 text-indigo-700 border border-indigo-200" },
-  { id: "API Gateway", color: "bg-pink-50 text-pink-700 border border-pink-200" },
-  { id: "Auth Service", color: "bg-amber-50 text-amber-700 border border-amber-200" },
-  { id: "Main Database", color: "bg-emerald-50 text-emerald-700 border border-emerald-200" },
-  { id: "Payment Gateway", color: "bg-sky-50 text-sky-700 border border-sky-200" },
-  { id: "Notification Service", color: "bg-purple-50 text-purple-700 border border-purple-200" },
-];
-
 export function useWorkspaceState(analysisId: string | undefined) {
   const asvsKey = `atap_asvs_v5_${analysisId || "default"}`;
   const logsKey = `atap_logs_v5_${analysisId || "default"}`;
@@ -406,6 +397,5 @@ export function useWorkspaceState(analysisId: string | undefined) {
     toggleRequirementTraceability,
     selectActiveRequirement,
     addLog,
-    components: DEFAULT_COMPONENTS,
   };
 }

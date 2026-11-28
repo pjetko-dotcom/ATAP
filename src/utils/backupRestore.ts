@@ -16,6 +16,7 @@ export interface ProjectBackupData {
   asvsReqs?: unknown[];
   auditLogs?: unknown[];
   triageAnswers?: Record<string, boolean>;
+  categorizationAnswers?: Record<string, string>;
   context?: Record<string, unknown>;
   targetLevel?: number | "all";
   architecture?: Record<string, unknown>;
@@ -45,6 +46,15 @@ export function getProjectBackupObject(analysisId: string): ProjectBackupData | 
     const asvsReqs = JSON.parse(localStorage.getItem(`atap_asvs_v5_${analysisId}`) || "null");
     const auditLogs = JSON.parse(localStorage.getItem(`atap_logs_v5_${analysisId}`) || "null");
     const triageAnswers = JSON.parse(localStorage.getItem(`atap_triage_v5_${analysisId}`) || "null");
+    const rawCategorization = localStorage.getItem(`atap_project_categorization_${analysisId}`);
+    let categorizationAnswers: Record<string, string> | undefined;
+    if (rawCategorization !== null) {
+      const parsed: unknown = JSON.parse(rawCategorization);
+      if (!isValidCategorizationAnswers(parsed)) {
+        throw new Error("Stored categorization answers have an invalid format.");
+      }
+      categorizationAnswers = parsed;
+    }
     const context = JSON.parse(localStorage.getItem(`atap_context_${analysisId}`) || "null");
     const targetLevel = localStorage.getItem(`atap_asvs_target_level_${analysisId}`) || null;
     const architecture = JSON.parse(localStorage.getItem(`atap_architecture_${analysisId}`) || "null");
@@ -62,6 +72,7 @@ export function getProjectBackupObject(analysisId: string): ProjectBackupData | 
       asvsReqs: asvsReqs || undefined,
       auditLogs: auditLogs || undefined,
       triageAnswers: triageAnswers || undefined,
+      categorizationAnswers,
       context: context || undefined,
       targetLevel: targetLevel ? (targetLevel === "all" ? "all" : parseInt(targetLevel, 10)) : undefined,
       architecture: architecture || undefined,
@@ -170,6 +181,11 @@ function isValidFindings(value: unknown): value is Finding[] {
   return Array.isArray(value) && value.length <= MAX_FINDINGS_PER_PROJECT && value.every(isFinding);
 }
 
+function isValidCategorizationAnswers(value: unknown): value is Record<string, string> {
+  return isRecord(value) && !containsUnsafeKeys(value) &&
+    Object.keys(value).length <= 1000 && Object.values(value).every(answer => typeof answer === "string");
+}
+
 function isSupportedVersion(value: unknown): value is "1.0" | "1.1" {
   return value === "1.0" || value === "1.1";
 }
@@ -230,6 +246,9 @@ function getBackupItems(parsed: unknown, language: ReportLanguage): { items: Pro
       (!isRecord(candidate.triageAnswers) || Object.values(candidate.triageAnswers).some(value => typeof value !== "boolean"))
     ) {
       return { error: t("Triage odpovede v zálohe majú neplatný formát.", "Triage answers in the backup have an invalid format.") };
+    }
+    if (candidate.categorizationAnswers !== undefined && !isValidCategorizationAnswers(candidate.categorizationAnswers)) {
+      return { error: t("Odpovede kategorizácie v zálohe majú neplatný formát.", "Categorization answers in the backup have an invalid format.") };
     }
     if (candidate.context !== undefined && !isRecord(candidate.context)) {
       return { error: t("Kontext projektu v zálohe má neplatný formát.", "Project context in the backup has an invalid format.") };
@@ -342,6 +361,7 @@ export function restoreBackup(jsonString: string, mode: 'new_id' | 'overwrite' =
         [`atap_asvs_v5_${targetId}`, item.asvsReqs],
         [`atap_logs_v5_${targetId}`, item.auditLogs],
         [`atap_triage_v5_${targetId}`, item.triageAnswers],
+        [`atap_project_categorization_${targetId}`, item.categorizationAnswers],
         [`atap_context_${targetId}`, item.context],
         [`atap_asvs_target_level_${targetId}`, item.targetLevel],
         [`atap_architecture_${targetId}`, item.architecture],

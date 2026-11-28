@@ -1,12 +1,14 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 import { getContentSecurityPolicy } from './contentSecurityPolicy.ts';
 
 export default defineConfig(({ mode }) => {
   const websupport = mode === 'websupport';
+  const websupportOutDir = path.resolve(import.meta.dirname, 'public');
+  let cleanWebsupportAssets = false;
   return {
     base: websupport ? '/avert/' : './',
     publicDir: false,
@@ -16,6 +18,15 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       ...(websupport ? [{
         name: 'avert-apache-config',
+        apply: 'build' as const,
+        configResolved(config) {
+          cleanWebsupportAssets = path.resolve(config.root, config.build.outDir) === websupportOutDir;
+        },
+        buildStart() {
+          if (cleanWebsupportAssets) {
+            rmSync(path.join(websupportOutDir, 'assets'), { recursive: true, force: true });
+          }
+        },
         generateBundle() {
           this.emitFile({
             type: 'asset',

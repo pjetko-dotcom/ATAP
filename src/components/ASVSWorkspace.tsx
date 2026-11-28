@@ -50,15 +50,25 @@ import { ProjectCategorizationModal } from "./ProjectCategorizationModal";
 import { exportASVSToExcel, exportASVSToCSV } from "../utils/exportToExcel";
 import { GitBranch, Scale, Lock as LockIcon } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
+import { getTraceComponents, type TraceComponent } from "../utils/architectureTraceability";
+
+const TRACE_COLOR = "bg-blue-50 text-blue-700 border border-blue-200";
+
+function isComponentLinked(requirement: ASVSRequirement, componentId: string): boolean {
+  const legacy = "traceComponents" in requirement ? requirement.traceComponents : undefined;
+  return !!requirement.traceability?.some(trace => trace.id === componentId)
+    || (Array.isArray(legacy) && legacy.includes(componentId));
+}
 
 const statusStyles: Record<string, string> = {
   "Implemented": "bg-green-100 text-green-700",
   "Partial": "bg-orange-100 text-orange-700",
   "Missing": "bg-red-100 text-red-700",
   "N/A": "bg-slate-100 text-slate-600",
+  "Pending": "bg-blue-50 text-blue-700",
 };
 
-type ASVSStatusFilter = "all" | "pending" | "Implemented" | "N/A" | "triaged" | "no_evidence";
+type ASVSStatusFilter = "all" | "pending" | "Pending" | "Implemented" | "N/A" | "triaged" | "no_evidence";
 
 interface ASVSViewPreferences {
   activeChapterId: number;
@@ -82,7 +92,7 @@ function readASVSViewPreferences(analysisId: string | undefined): ASVSViewPrefer
     if (!stored) return ASVS_VIEW_PREFERENCE_DEFAULTS;
     const parsed: Partial<ASVSViewPreferences> = JSON.parse(stored);
     const chapterId = Number(parsed.activeChapterId);
-    const statusFilters: ASVSStatusFilter[] = ["all", "pending", "Implemented", "N/A", "triaged", "no_evidence"];
+    const statusFilters: ASVSStatusFilter[] = ["all", "pending", "Pending", "Implemented", "N/A", "triaged", "no_evidence"];
     const activeChapterId = asvsChapters.some(chapter => chapter.id === chapterId) ? chapterId : 1;
     const activeSectionId = parsed.activeSectionId === "all" ||
       asvsSections.some(section => section.id === parsed.activeSectionId && section.chapterId === activeChapterId)
@@ -129,8 +139,7 @@ export function ASVSWorkspace() {
     batchUpdateRequirementNotes,
     updateRequirementNote,
     toggleRequirementTraceability,
-    selectActiveRequirement,
-    components: TRACE_COMPONENTS
+    selectActiveRequirement
   } = useWorkspaceState(analysisId);
 
   let versionCtx: any = null;
@@ -142,6 +151,18 @@ export function ASVSWorkspace() {
   const isReadOnly = versionCtx?.isReadOnly || false;
   const activeSnapshot = versionCtx?.activeSnapshot;
   const effectiveReqs = (isHistorical && activeSnapshot?.data?.asvsReqs) ? activeSnapshot.data.asvsReqs : reqs;
+  let traceComponents: TraceComponent[] = [];
+  let traceComponentsError = false;
+  try {
+    const storedArchitecture = isHistorical
+      ? activeSnapshot?.data?.architecture
+      : localStorage.getItem(`atap_architecture_${analysisId || "default"}`);
+    const architecture: unknown = typeof storedArchitecture === "string" ? JSON.parse(storedArchitecture) : storedArchitecture;
+    traceComponents = getTraceComponents(architecture);
+  } catch (error) {
+    console.error("Failed to load architecture components for ASVS traceability", error);
+    traceComponentsError = true;
+  }
   const linkedThreats = useState<Array<{ id: string; title: string; asvsRefs?: string[]; mitigation?: string }>>(() => {
     try {
       const stored = localStorage.getItem(`atap_threats_${analysisId || "default"}`);
@@ -159,8 +180,11 @@ export function ASVSWorkspace() {
   const [statusFilter, setStatusFilter] = useState<ASVSStatusFilter>(() => readASVSViewPreferences(analysisId).statusFilter);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
+  const [isSummaryOpen, setIsSummaryOpen] = useState(
+    () => window.matchMedia("(min-width: 1280px) and (min-height: 800px)").matches
+  );
   const [isChaptersOpen, setIsChaptersOpen] = useState(false);
+  const [isDesktopChaptersOpen, setIsDesktopChaptersOpen] = useState(true);
   const [isChapterTriageOpen, setIsChapterTriageOpen] = useState(false);
   const [expandedTriageQuestionId, setExpandedTriageQuestionId] = useState<string | null>(null);
   const [isTriageModalOpen, setIsTriageModalOpen] = useState(false);
@@ -569,8 +593,9 @@ export function ASVSWorkspace() {
       <div id="asvs-chapter-sidebar" className={`
         ${isChaptersOpen 
           ? "fixed inset-x-0 top-[122px] bottom-0 z-50 w-80 max-w-[85vw] shadow-2xl flex md:top-16"
-          : "hidden xl:flex"
+          : "hidden"
         }
+        ${isDesktopChaptersOpen ? "xl:flex" : "xl:hidden"}
         xl:static xl:z-auto xl:w-72 xl:shadow-xs bg-white border border-slate-200 rounded-lg flex flex-col h-full max-h-[calc(100vh-140px)] xl:sticky xl:top-0 shrink-0 min-h-0 overflow-hidden
       `}>
         <div className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
@@ -686,20 +711,32 @@ export function ASVSWorkspace() {
       </div>
 
       <div className="flex-1 flex flex-col h-full min-w-0 min-h-0">
-        {/* Dynamic Progress Stats Toggle on Mobile */}
-        <div className="flex items-center justify-between mb-2 xl:hidden">
+        <div className="flex items-center justify-between gap-2 mb-2">
           <button 
             onClick={() => setIsChaptersOpen(true)}
             aria-expanded={isChaptersOpen}
             aria-controls="asvs-chapter-sidebar"
-            className="flex items-center gap-1.5 px-2.5 py-1 text-xs border border-slate-200 rounded-md text-slate-700 bg-white"
+            className="flex xl:hidden items-center gap-1.5 px-2.5 py-1 text-xs border border-slate-200 rounded-md text-slate-700 bg-white"
           >
             <BookOpen size={14} className="text-blue-600" />
             <span>{t("Kapitoly", "Chapters")} (V{activeChapter?.id})</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setIsDesktopChaptersOpen(open => !open)}
+            aria-expanded={isDesktopChaptersOpen}
+            aria-controls="asvs-chapter-sidebar"
+            className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 text-xs border border-slate-200 rounded-md text-slate-700 bg-white hover:bg-slate-50"
+          >
+            <BookOpen size={14} className="text-blue-600" />
+            {isDesktopChaptersOpen ? t("Skryť kapitoly", "Hide chapters") : t("Zobraziť kapitoly", "Show chapters")}
+          </button>
           
           <button 
-            onClick={() => setIsSummaryOpen(!isSummaryOpen)}
+            type="button"
+            onClick={() => setIsSummaryOpen(open => !open)}
+            aria-expanded={isSummaryOpen}
+            aria-controls="asvs-summary"
             className="flex items-center gap-1 text-xs text-blue-600 font-medium hover:text-blue-800"
           >
             {isSummaryOpen ? <><ChevronUp size={14} /> {t("Skryť prehľad", "Hide summary")}</> : <><ChevronDown size={14} /> {t("Zobraziť prehľad", "Show summary")}</>}
@@ -708,7 +745,7 @@ export function ASVSWorkspace() {
 
         
         {/* Global Workspace Actions */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4 bg-white p-3 rounded-lg border border-slate-200 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 bg-white p-3 rounded-lg border border-slate-200 shadow-xs">
           <div className="flex items-center gap-2 flex-wrap">
             {/* Project Categorization Button */}
             <button
@@ -911,7 +948,7 @@ export function ASVSWorkspace() {
           </div>
         </div>
 {/* Dynamic Progress Stats */}
-        <div className={`grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4 ${isSummaryOpen ? 'grid' : 'hidden xl:grid'}`}>
+        <div id="asvs-summary" className={isSummaryOpen ? "grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4" : "hidden"}>
           <div className="bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs">
             <p className="text-[11px] text-slate-500 uppercase font-bold mb-0.5">{t("Pokrytie požiadaviek", "Requirement coverage")}</p>
             <p className="text-2xl font-bold text-slate-800">{coverage}%</p>
@@ -1109,6 +1146,13 @@ export function ASVSWorkspace() {
                   className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${statusFilter === "pending" ? "bg-white text-red-700 shadow-xs font-bold" : "text-slate-600 hover:text-slate-900"}`}
                 >
                   Gaps ({activeChapterRequirements.filter(r => r.status === "Missing" || r.status === "Partial").length})
+                </button>
+                <button
+                  onClick={() => handleStatusFilterChange("Pending")}
+                  aria-pressed={statusFilter === "Pending"}
+                  className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${statusFilter === "Pending" ? "bg-white text-blue-700 shadow-xs font-bold" : "text-slate-600 hover:text-slate-900"}`}
+                >
+                  {t("Na posúdenie", "Pending")} ({activeChapterRequirements.filter(r => r.status === "Pending").length})
                 </button>
                 <button
                   onClick={() => handleStatusFilterChange("Implemented")}
@@ -1355,6 +1399,7 @@ export function ASVSWorkspace() {
                             disabled={!!req.triageReason}
                           >
                             <option value="" disabled>{t("Vyberte stav...", "Select status...")}</option>
+                            <option value="Pending">{t("Na posúdenie", "Pending")}</option>
                             <option value="Implemented">Implemented</option>
                             <option value="Partial">Partial</option>
                             <option value="Missing">Missing</option>
@@ -1495,20 +1540,23 @@ export function ASVSWorkspace() {
                                         {t("Priraďte kontrolu ku komponentom architektúry:", "Link the control to architecture components:")}
                                       </p>
                                       <div className="space-y-1.5">
-                                        {TRACE_COMPONENTS.map(comp => {
-                                          const isLinked = req.traceability?.some(t => t.id === comp.id) || (req as any).traceComponents?.includes(comp.id);
+                                        {traceComponentsError && <p role="alert" className="text-xs text-red-700">{t("Komponenty DFD sa nepodarilo načítať.", "Could not load DFD components.")}</p>}
+                                        {!traceComponentsError && traceComponents.length === 0 && <p className="text-xs text-slate-600">{t("V modeli zatiaľ nie sú uložené komponenty.", "No components are saved in the model yet.")}</p>}
+                                        {traceComponents.map(comp => {
+                                          const isLinked = isComponentLinked(req, comp.id);
                                           return (
                                             <React.Fragment key={comp.id}>
                                               <button
                                                 type="button"
-                                                onClick={() => toggleRequirementTraceability(req.id, comp.id, comp.color)}
+                                                onClick={() => toggleRequirementTraceability(req.id, comp.id, TRACE_COLOR)}
+                                                aria-pressed={isLinked}
                                                 className={`flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition-all border cursor-pointer w-full ${
                                                   isLinked
                                                     ? "bg-blue-50 border-blue-200 text-blue-700 font-medium shadow-2xs"
                                                     : "bg-slate-50 border-slate-200/80 text-slate-600 hover:bg-slate-100"
                                                 }`}
                                               >
-                                                <span className="truncate">{comp.id}</span>
+                                                <span className="truncate">{comp.name}</span>
                                                 <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ml-1.5 ${
                                                   isLinked ? "border-blue-500 bg-blue-500 text-white" : "border-slate-300 bg-white"
                                                 }`}>
@@ -1610,6 +1658,7 @@ export function ASVSWorkspace() {
                             disabled={!!req.triageReason}
                           >
                             <option value="" disabled>{t("Vyberte stav...", "Select status...")}</option>
+                            <option value="Pending">{t("Na posúdenie", "Pending")}</option>
                             <option value="Implemented">Implemented</option>
                             <option value="Partial">Partial</option>
                             <option value="Missing">Missing</option>
@@ -1655,16 +1704,19 @@ export function ASVSWorkspace() {
                               <div>
                                 <p className="mb-1 font-semibold text-slate-700">{t("Súvisiace komponenty", "Related components")}</p>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                  {TRACE_COMPONENTS.map(component => {
-                                    const isLinked = req.traceability?.some(trace => trace.id === component.id) || (req as any).traceComponents?.includes(component.id);
+                                  {traceComponentsError && <p role="alert" className="text-xs text-red-700">{t("Komponenty DFD sa nepodarilo načítať.", "Could not load DFD components.")}</p>}
+                                  {!traceComponentsError && traceComponents.length === 0 && <p className="text-xs text-slate-600">{t("V modeli zatiaľ nie sú uložené komponenty.", "No components are saved in the model yet.")}</p>}
+                                  {traceComponents.map(component => {
+                                    const isLinked = isComponentLinked(req, component.id);
                                     return (
                                       <button
                                         key={component.id}
                                         type="button"
-                                        onClick={() => toggleRequirementTraceability(req.id, component.id, component.color)}
+                                        onClick={() => toggleRequirementTraceability(req.id, component.id, TRACE_COLOR)}
+                                        aria-pressed={isLinked}
                                         className={`flex items-center justify-between rounded border px-2 py-2 text-left ${isLinked ? "border-blue-300 bg-blue-100 text-blue-800" : "border-slate-200 bg-white text-slate-600"}`}
                                       >
-                                        <span>{component.id}</span>
+                                        <span>{component.name}</span>
                                         {isLinked && <Check size={13} />}
                                       </button>
                                     );

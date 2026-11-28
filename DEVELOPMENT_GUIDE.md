@@ -55,7 +55,7 @@ Before submitting changes, run `npm run lint`, `npm test`, and `npm run build`. 
 - `electron/`: Electron main process and preload bridge.
 - `contentSecurityPolicy.ts`: shared Content Security Policy construction.
 - `PRODUCT_DESIGN_MANUAL.md`, `UX_RECOMMENDATIONS.md`, and `RELEASE_SECURITY_CHECKLIST.md`: product behavior, interaction principles, and release gates.
-- `dist/`, `public/`, and `release/`: generated build output; never edit or commit these as source. `deploy/websupport.htaccess` is the tracked source for the Apache configuration.
+- `dist/`, `public/`, and `release/`: generated build output; never edit or commit these as source. The Websupport build removes `public/assets/` before generating fresh assets; it does not clean other files in `public/`. `deploy/websupport.htaccess` is the tracked source for the Apache configuration.
 
 ## Component map
 
@@ -226,6 +226,8 @@ JSON project backups include the separate `atap_findings_<id>` list and its stat
 
 New backups use format 1.1. Import supports 1.0 and 1.1; unknown versions are rejected. Since 1.0 did not store findings, overwriting from it preserves existing findings, while restoring as a new project leaves them absent. Older application versions may not read 1.1. Preserve version-specific validation and restoration semantics when evolving the format.
 
+Backups can also contain `categorizationAnswers` from `atap_project_categorization_<id>`. Older backups without this optional field leave existing answers unchanged on overwrite and do not supply answers for a new project. Older application versions may ignore this field. Historical version snapshots do not include these answers.
+
 ## In-app user guide
 
 The **Help & Documentation** navigation link opens the SPA guide independently of a project. From an open project, the `analysis` query parameter preserves its context and enables links back to that project's screens. `topic` deep-links to an expanded guide section in both browser and Electron routing; ordinary expandable sections work with mouse and keyboard.
@@ -250,7 +252,7 @@ The 1.1 release adds centralized local-storage helpers, a workspace schema migra
 
 ## Versioning and releases
 
-The application version is stored in both `package.json` and the root entry in `package-lock.json`. The UI reads the package version; Electron Builder uses it in the generated product filenames.
+The application version is stored in `package.json`, `package-lock.json`, and the Electron preload bridge in `electron/preload.cjs`. The UI reads the package version; Electron Builder uses it in the generated product filenames. Update the preload version to match when releasing; the test suite checks it.
 
 For a patch release, update both manifests together, for example:
 
@@ -258,7 +260,7 @@ For a patch release, update both manifests together, for example:
 npm version patch --no-git-tag-version
 ```
 
-Then run the checks above and build:
+Update the Electron preload version and add a release entry to [CHANGELOG.md](./CHANGELOG.md). Then run the checks above and build:
 
 ```sh
 npm run build

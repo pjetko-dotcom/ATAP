@@ -14,6 +14,12 @@ V aplikácii otvorte **Pomoc a dokumentácia** v ľavom menu. Dvojjazyčná prí
 
 Open **Help & Documentation** in the left navigation for the offline-capable Slovak/English guide. Its expandable, cross-linked topics cover the complete assessment workflow, including all 17 ASVS chapters. When opened from a project, it links back to that project's sections.
 
+Na Prehľade sú v sekcii **Ukážkové projekty** dostupné pôvodné Banking API a dve analýzy AVERT: lokálna verzia s manuálnymi JSON zálohami a návrh verzie s PHP backendom a databázou. Pri prvom otvorení Prehľadu sa analýzy AVERT pridajú do lokálneho úložiska bez prepísania existujúcich projektov; po odstránení ich možno znovu pridať v tej istej sekcii. Sú upraviteľné a treba ich zálohovať ako ostatné projekty. PHP backend je hypotetický návrh, nie existujúca implementácia; TLS 1.3, CSP a ďalšie bezpečnostné opatrenia sú predpoklady, ktoré treba overiť v konkrétnom nasadení. Vzorové údaje nie sú výsledkom skutočného auditu a zostávajú v slovenčine aj v anglickom rozhraní. Neoverené ASVS kontroly majú stav **Na posúdenie (Pending)**, nie N/A.
+
+Predlohy AVERT sú v [`src/data/avertDemoProjects.ts`](./src/data/avertDemoProjects.ts) a pri builde sa zahrnú do JavaScriptu aplikácie. Po nasadení si ich každý návštevník pri otvorení Prehľadu vytvorí ako vlastné lokálne kópie; úpravy ani nové projekty sa medzi prehliadačmi nezdieľajú a nenahrávajú na server. Vymazaním dát lokality alebo použitím iného prehliadača sa lokálne údaje nemusia zachovať; zálohujte ich cez JSON.
+
+JSON zálohy vytvorené aktuálnou verziou obsahujú aj odpovede kategorizácie projektu. Staršie zálohy ich neobsahujú: pri prepísaní zostanú existujúce odpovede zachované, pri obnove ako nový projekt chýbajú. Staršie verzie aplikácie nemusia uložené odpovede kategorizácie obnoviť.
+
 V repozitári sú pripravené podrobné sprievodcovské dokumenty:
 
 * **[🖥️ Návod na Build Electron aplikácie pre Windows 11 (BUILD_ELECTRON.md)](./BUILD_ELECTRON.md)**:
@@ -31,6 +37,9 @@ V repozitári sú pripravené podrobné sprievodcovské dokumenty:
   * Overený postup od čerstvého klonu po spustenie, testy a build.
   * Štruktúra zdrojového kódu, lokálne úložisko, databázové hranice a vydávanie verzií.
   * [Vizuálna mapa komponentov](./DEVELOPMENT_GUIDE.md#component-map), dátový tok a vysvetlenie použitých technológií.
+
+* **[📋 História zmien (CHANGELOG.md)](./CHANGELOG.md)**:
+  * Prehľad zmien podľa verzií a priebežné nevydané zmeny.
 
 * **[🔐 Bezpečnostné následné kroky (SECURITY_FOLLOW_UPS.md)](./SECURITY_FOLLOW_UPS.md)**:
   * Záznam realizovaných bezpečnostných opatrení a otvorených odporúčaní na ďalšie iterácie.
@@ -84,6 +93,10 @@ Výsledné inštalačné balíčky a portable súbory nájdete v priečinku `rel
 ---
 
 ## 🛡️ Kľúčové Funkcie Platformy
+
+### Verzia 1.3.5
+
+Dve ukážkové analýzy AVERT, zlepšené rozloženie ASVS, prepojenia na skutočné komponenty DFD, zálohovanie kategorizácie a automatické čistenie generovaných Websupport assetov. Podrobnosti a obmedzenia sú v [histórii zmien](./CHANGELOG.md).
 
 ### Verzia 1.3.1
 
@@ -145,7 +158,7 @@ Aplikácia sa od verzie 1.0 označuje ako AVERT. Identifikátor Electron `com.at
 
 ## Nasadenie na Websupport
 
-Na počítači s Node.js a npm podľa požiadaviek vyššie spustite `npm ci` a `npm run build:websupport`. Nahrajte **obsah** vygenerovaného `public/` cez SFTP do adresára `avert/` v koreňovom adresári existujúceho webu. Nahrajte aj skrytý súbor `.htaccess`; niektorí SFTP klienti ho štandardne nezobrazujú. `public/` je ignorovaný Gitom a je určený iba pre vygenerovaný web. Build ho automaticky nemaže; pred novým buildom prípadne odstráňte len zastarané vygenerované súbory, nie používateľské dáta. Nastavenia v [`deploy/websupport.htaccess`](./deploy/websupport.htaccess) predpokladajú `/avert/`, Apache s `mod_rewrite`, `mod_headers` a povolenými príslušnými direktívami `.htaccess`.
+Na počítači s Node.js a npm podľa požiadaviek vyššie spustite `npm ci` a `npm run build:websupport`. Nahrajte **obsah** vygenerovaného `public/` cez SFTP do adresára `avert/` v koreňovom adresári existujúceho webu. Nahrajte aj skrytý súbor `.htaccess`; niektorí SFTP klienti ho štandardne nezobrazujú. `public/` je ignorovaný Gitom a je určený iba pre vygenerovaný web. Každý Websupport build pred zostavením vymaže celý lokálny `public/assets/` a vygeneruje ho nanovo; neukladajte tam vlastné súbory. Ostatný obsah `public/` sa automaticky nemaže, ale `index.html` a `.htaccess` sa prepíšu. Súbory na serveri sa tým nemenia; zastarané súbory tam treba spravovať osobitne. Nastavenia v [`deploy/websupport.htaccess`](./deploy/websupport.htaccess) predpokladajú `/avert/`, Apache s `mod_rewrite`, `mod_headers` a povolenými príslušnými direktívami `.htaccess`.
 
 Po nasadení vyskúšajte `https://vaša-doména/avert/`, navigáciu a obnovenie vnorených stránok. Nadradené rewrite pravidlá existujúceho webu môžu vyžadovať výnimku pre `/avert/`. Tento balík neobsahuje Express ani databázový server. Node.js je potrebný na **zostavenie**, nie na prevádzku statických súborov.
 
