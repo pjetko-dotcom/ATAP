@@ -4,7 +4,7 @@ import { after, afterEach, beforeEach, test } from "node:test";
 import { MAX_BACKUP_SIZE, restoreBackup, validateBackup } from "./backupRestore";
 import { sanitizeCsvCell } from "./csv";
 import { createFindingsCsv, generateFindingsFromAsvs } from "./findings";
-import { calculateAsvsCoverage } from "./asvsMetrics";
+import { calculateAsvsCoverage, getFirstHigherAsvsLevel } from "./asvsMetrics";
 import { computeVersionDiff } from "./versionDiff";
 import { suggestThreatAsvsRequirements } from "./threatAsvs";
 import {
@@ -433,6 +433,17 @@ test("calculates ASVS coverage consistently with target-level scope and partial 
     { level: 3, status: "Implemented" }
   ], 2), 50);
   assert.equal(calculateAsvsCoverage([{ level: 1, status: "N/A" }]), 0);
+});
+
+test("identifies sections whose requirements start above the selected ASVS level", () => {
+  const section = asvsRequirements.filter(requirement => requirement.sectionId === "V3.1");
+  assert.equal(getFirstHigherAsvsLevel(section, 1), 3);
+  assert.equal(getFirstHigherAsvsLevel(section, 2), 3);
+  assert.equal(getFirstHigherAsvsLevel(section, 3), undefined);
+  assert.equal(getFirstHigherAsvsLevel(section, "all"), undefined);
+  assert.equal(getFirstHigherAsvsLevel([], 2), undefined);
+  assert.equal(getFirstHigherAsvsLevel([{ level: 3 }, { level: 2 }], 1), 2);
+  assert.equal(getFirstHigherAsvsLevel([{ level: 1 }, { level: 3 }], 2), undefined);
 });
 
 test("uses a stricter production CSP and development-only Vite allowances", () => {

@@ -4,6 +4,11 @@ Zmeny sú zoradené od najnovšej verzie. Priebežné zmeny sa zaznamenávajú d
 
 ## Nevydané
 
+Zatiaľ bez zmien.
+
+## 1.3.6 — 2026-11-28
+
+- ASVS vysvetľuje sekcie bez požiadaviek na zvolenej úrovni, ak obsahujú požiadavky na vyššej úrovni.
 - Opravený dátum vytvorenia dvoch ukážkových analýz AVERT na 28. 11. 2026 aj v existujúcich lokálnych kópiách s pôvodným dátumom.
 
 ## 1.3.5 — 2026-11-28

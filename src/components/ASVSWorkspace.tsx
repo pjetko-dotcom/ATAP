@@ -37,7 +37,7 @@ import {
   ASVSRequirement, 
   getRequirementsForTriage 
 } from "../data/asvsData";
-import { calculateAsvsCoverage } from "../utils/asvsMetrics";
+import { calculateAsvsCoverage, getFirstHigherAsvsLevel } from "../utils/asvsMetrics";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useAnalysisVersion } from "../context/AnalysisVersionContext";
 import { HelpTooltip } from "./HelpTooltip";
@@ -150,7 +150,7 @@ export function ASVSWorkspace() {
   const isHistorical = versionCtx?.isHistorical || false;
   const isReadOnly = versionCtx?.isReadOnly || false;
   const activeSnapshot = versionCtx?.activeSnapshot;
-  const effectiveReqs = (isHistorical && activeSnapshot?.data?.asvsReqs) ? activeSnapshot.data.asvsReqs : reqs;
+  const effectiveReqs: ASVSRequirement[] = (isHistorical && activeSnapshot?.data?.asvsReqs) ? activeSnapshot.data.asvsReqs : reqs;
   let traceComponents: TraceComponent[] = [];
   let traceComponentsError = false;
   try {
@@ -296,6 +296,11 @@ export function ASVSWorkspace() {
 
   const matchesTargetLevel = (req: ASVSRequirement) =>
     targetLevel === "all" || req.level <= targetLevel;
+
+  const activeSectionHigherLevel = activeSectionId === "all" ? undefined : getFirstHigherAsvsLevel(
+    effectiveReqs.filter(req => req.sectionId === activeSectionId),
+    targetLevel
+  );
 
   // Dynamic Filtering based on selected chapter, section, search, level, and status
   const filteredRequirements = effectiveReqs.filter(req => {
@@ -619,7 +624,7 @@ export function ASVSWorkspace() {
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto py-2 custom-scrollbar divide-y divide-slate-50">
           {asvsChapters.map(chapter => {
             const isSelected = activeChapterId === chapter.id;
-            const chapterReqs = reqs.filter(
+            const chapterReqs = effectiveReqs.filter(
               req => req.chapterId === chapter.id && matchesTargetLevel(req)
             );
             const totalChapter = chapterReqs.length;
@@ -687,18 +692,34 @@ export function ASVSWorkspace() {
                     </button>
                     {chapterSections.map(sec => {
                       const secReqs = chapterReqs.filter(r => r.sectionId === sec.id);
+                      const higherLevel = getFirstHigherAsvsLevel(
+                        effectiveReqs.filter(req => req.sectionId === sec.id),
+                        targetLevel
+                      );
+                      const higherLevelHint = higherLevel === undefined ? "" : t(
+                        `Na zvolenej úrovni nie sú v tejto sekcii požiadavky. Ďalšie sú od L${higherLevel}.`,
+                        `There are no requirements in this section at the selected level. Others are available from L${higherLevel}.`
+                      );
                       return (
                         <button
                           key={sec.id}
                           onClick={() => handleSelectSection(sec.id)}
                           aria-pressed={activeSectionId === sec.id}
-                          title={`${sec.id}: ${sec.name}`}
+                          title={`${sec.id}: ${sec.name}${higherLevelHint ? ` — ${higherLevelHint}` : ""}`}
                           className={`w-full text-left px-2 py-1 text-[11px] rounded transition-colors flex items-center justify-between min-w-full cursor-pointer ${
                             activeSectionId === sec.id ? "bg-blue-100/70 text-blue-800 font-bold" : "text-slate-600 hover:bg-slate-100"
                           }`}
                         >
                           <span className="whitespace-nowrap pr-2">{sec.id}: {sec.name}</span>
-                          <span className="text-[10px] text-slate-400 shrink-0 ml-auto">{secReqs.length}</span>
+                          <span className="text-[10px] text-slate-500 shrink-0 ml-auto">
+                            {secReqs.length}
+                            {higherLevel !== undefined && (
+                              <>
+                                <span aria-hidden="true"> · {t("od", "from")} L{higherLevel}</span>
+                                <span className="sr-only">. {higherLevelHint}</span>
+                              </>
+                            )}
+                          </span>
                         </button>
                       );
                     })}
@@ -936,6 +957,14 @@ export function ASVSWorkspace() {
               {t("Zobrazených", "Showing")} {filteredRequirements.length} {t("z", "of")} {requirementsBeforeStatusFilter.length} {t("požiadaviek", "requirements")}
               {targetLevel !== "all" ? ` (${t("úroveň", "level")} L${targetLevel})` : ""}
             </span>
+            {activeSectionHigherLevel !== undefined && (
+              <span className="text-blue-700">
+                {t(
+                  `Na zvolenej úrovni nie sú v tejto sekcii požiadavky. Ďalšie sú od L${activeSectionHigherLevel}; zobrazíte ich prepnutím úrovne ASVS. Ostatné filtre môžu výber ďalej obmedziť.`,
+                  `There are no requirements in this section at the selected level. Others are available from L${activeSectionHigherLevel}; change the ASVS level to show them. Other filters may further limit the results.`
+                )}
+              </span>
+            )}
             {hasActiveViewFilters && (
               <button
                 type="button"

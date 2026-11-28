@@ -94,6 +94,10 @@ Výsledné inštalačné balíčky a portable súbory nájdete v priečinku `rel
 
 ## 🛡️ Kľúčové Funkcie Platformy
 
+### Verzia 1.3.6
+
+ASVS upozorňuje na požiadavky dostupné až na vyššej úrovni. Opravený je aj dátum vytvorenia ukážkových analýz AVERT.
+
 ### Verzia 1.3.5
 
 Dve ukážkové analýzy AVERT, zlepšené rozloženie ASVS, prepojenia na skutočné komponenty DFD, zálohovanie kategorizácie a automatické čistenie generovaných Websupport assetov. Podrobnosti a obmedzenia sú v [histórii zmien](./CHANGELOG.md).
