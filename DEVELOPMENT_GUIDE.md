@@ -222,11 +222,13 @@ Threat metrics use one shared definition: **open** means status `Open`; **open h
 
 Use the JSON backup/restore feature when moving local workspace data between browsers or machines. A production deployment of the Express API is not, by itself, a synchronized multi-user workspace: the React workspace uses local storage, and the API/database integration is limited. The API has no authentication or authorization and must not be exposed to an untrusted network without adding them.
 
-JSON project backups include the separate `atap_findings_<id>` list and its statuses; historical version snapshots do not. Export findings as CSV before regeneration when a historical record is needed; CSV is not a restorable JSON backup.
+JSON project backups include the separate `atap_findings_<id>` list and its statuses, project version history, and workspace settings. Full archives also include supported global settings. Backups are not encrypted by the application; findings CSV is not a restorable JSON backup.
 
-New backups use format 1.1. Import supports 1.0 and 1.1; unknown versions are rejected. Since 1.0 did not store findings, overwriting from it preserves existing findings, while restoring as a new project leaves them absent. Older application versions may not read 1.1. Preserve version-specific validation and restoration semantics when evolving the format.
+New backups use format 1.2. Import supports 1.0, 1.1, and 1.2; unknown versions are rejected. Since 1.0 did not store findings, overwriting from it preserves existing findings, while restoring as a new project leaves them absent. Older application versions may not read 1.2. Preserve version-specific validation and restoration semantics when evolving the format.
 
-Backups can also contain `categorizationAnswers` from `atap_project_categorization_<id>`. Older backups without this optional field leave existing answers unchanged on overwrite and do not supply answers for a new project. Older application versions may ignore this field. Historical version snapshots do not include these answers.
+Backups can also contain `categorizationAnswers` from `atap_project_categorization_<id>`. Older backups without this optional field leave existing answers unchanged on overwrite and do not supply answers for a new project. Older application versions may ignore this field. Complete snapshots capture findings, categorization answers, ASVS state and phase, architecture, threats, context, logs, and workspace preferences. Final and historical versions are read-only; incomplete older snapshots cannot be safely restored as a working version.
+
+ASVS triage stores explicitly confirmed exclusions and their previous statuses. An unknown answer remains unanswered. The Initial, Targeted, and Deep phases are workspace views, independent of the selected target level and export scope; they are not an official OWASP Top 10 mapping. Version 1.4.0 migrates old automatic or unjustified N/A results to Pending for reassessment.
 
 ## In-app user guide
 

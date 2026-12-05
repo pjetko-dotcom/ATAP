@@ -4,7 +4,7 @@ Zmeny sú zoradené od najnovšej verzie. Priebežné zmeny sa zaznamenávajú d
 
 ## Nevydané
 
-Zatiaľ bez zmien.
+- Zosúladená produktová, vývojárska, migračná, UX a bezpečnostná dokumentácia so stavom verzie 1.4.0.
 
 ## 1.4.0 — 2026-12-05
 

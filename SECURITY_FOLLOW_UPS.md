@@ -2,6 +2,11 @@
 
 ## Implementované v aktuálnej iterácii
 
+### Verzia 1.4.0
+
+- Aktualizované Electron, Vite a vybrané závislosti; odstránený kritický nález v `cross-spawn`. Zostávajúce nálezy v nepriamych závislostiach `tar` a `glob` a obmedzenia ich opravy sú uvedené v [bezpečnostnom profile](./README.md#-bezpečnostný-profil).
+- Rozšírený prenos záloh a snapshotov vrátane nastavení pracovného priestoru; neúplné historické snapshoty sa nedajú bezpečne obnoviť ako pracovná verzia. JSON zálohy aplikácia nešifruje.
+
 ### Verzia 1.1
 
 1. **Robustnejšie lokálne úložisko:** spoločná dátová vrstva ošetruje čítanie, zápis, JSON parsing a kvótu úložiska bez tichého zlyhania.

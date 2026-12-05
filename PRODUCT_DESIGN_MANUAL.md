@@ -86,6 +86,8 @@ ASVS coverage is calculated for the applicable target level and evaluated requir
 
 Requirements above the target level and those marked `N/A` are excluded. If there are no evaluated requirements, coverage is 0%. Keep this formula consistent across the workspace, dashboard, report, and version metrics; gap counts include `Missing` and `Partial` items only within the same applicable scope.
 
+Unevaluated requirements use `Pending`, which is also excluded from the coverage denominator. The bilingual triage wizard applies N/A only after a negative answer is explicitly confirmed; unknown answers remain unanswered. Its Initial (L1), Targeted (selected target level), and Deep (all L1–L3) phases control the workspace view, not the target level or export scope. They are not an official OWASP Top 10 mapping.
+
 ## Export contract
 
 - Excel can contain up to three optional sheets: audit summary, ASVS requirements, and STRIDE threat register. A selected STRIDE sheet is present even when the register is empty.
@@ -95,7 +97,8 @@ Requirements above the target level and those marked `N/A` are excluded. If ther
 - Requirements CSV and findings CSV are distinct, with stable column order and localized headers. Findings CSV follows the interface language; report-page requirements CSV follows the report language. CSV cells are sanitized against spreadsheet formula injection.
 - Reports are snapshots: Excel summary values do not recalculate when workbook cells are edited. Generate a new export after changing project data.
 - Downloaded backup files use AVERT branding, but backup structure identifiers and local storage keys intentionally retain `atap_*` names for compatibility with existing user data and ATAP backups. The Electron `appId` and old `userData` directory are also retained to avoid breaking upgrades.
-- JSON backups include the separate saved findings list and its statuses, but historical version snapshots do not. Findings CSV is a record, not a restorable JSON backup; disclose these distinctions in user-facing guidance.
+- JSON backups include the separate saved findings list and its statuses, project version history, and workspace data. Full archives also include supported global settings. New complete version snapshots capture findings, categorization, and other workspace state; older incomplete snapshots may lack them and cannot be safely restored as a working version.
+- Final and historical versions are read-only. Create a working version to edit or generate a report. JSON backups are not encrypted by the application; findings CSV is a record, not a restorable JSON backup.
 
 ## Interaction, visual, and accessibility rules
 

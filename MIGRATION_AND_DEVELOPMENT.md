@@ -23,9 +23,11 @@ For a move to a new Git host or CI provider, transfer the complete tracked repos
 
 ## Moving analysis data
 
-Analysis workspaces are stored primarily in browser or Electron `localStorage`; they are not automatically synchronized between browsers, machines, or the web and desktop versions. Use the application's JSON backup/export and restore/import flow to transfer workspace data. Treat backups as sensitive: they may contain architecture, threat, evidence, and activity-log data.
+Analysis workspaces are stored primarily in browser or Electron `localStorage`; they are not automatically synchronized between browsers, machines, or the web and desktop versions. Use the application's JSON backup/export and restore/import flow to transfer workspace data, including project version history. A full archive additionally includes supported global settings. Treat backups as sensitive: they may contain architecture, threat, evidence, and activity-log data and are not encrypted by the application.
 
-The AVERT rebrand intentionally preserves the Electron `appId` (`com.atap.threatanalysis`), the prior ATAP `userData` directory, `atap_*` local-storage keys, and the JSON backup type `atap_full_backup`. Do not rename these compatibility identifiers without a separate data migration and upgrade plan. Current versions accept legacy 1.0 single-project and archive backups; new 1.1 backups include findings and may not be readable by older application versions.
+The AVERT rebrand intentionally preserves the Electron `appId` (`com.atap.threatanalysis`), the prior ATAP `userData` directory, `atap_*` local-storage keys, and the JSON backup type `atap_full_backup`. Do not rename these compatibility identifiers without a separate data migration and upgrade plan. New backups use format 1.2; imports also accept supported 1.0 and 1.1 single-project and archive backups. Older backups can lack findings, categorization answers, or complete version snapshots; older application versions may not read 1.2 backups.
+
+Final and historical versions are read-only. A complete snapshot can be used to create a working version, but incomplete older snapshots cannot be safely restored as one. Reassess automatically excluded or unjustified N/A controls migrated to Pending in version 1.4.0.
 
 The activity log and version history are client-side data and can be edited by a user. They are useful for traceability but are not an immutable security audit.
 
