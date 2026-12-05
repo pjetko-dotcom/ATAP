@@ -375,7 +375,7 @@ export function Export() {
 
             <button
               onClick={handleDownloadCSV}
-              className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-lg shadow-xs hover:bg-blue-700 transition-colors cursor-pointer"
+              className="ui-button w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-lg shadow-xs hover:bg-blue-700"
             >
               <Download size={15} />
               <span>{t("Stiahnuť CSV (.csv)", "Download CSV (.csv)")}</span>
@@ -415,7 +415,7 @@ export function Export() {
 
             <button
               onClick={() => setIsBackupModalOpen(true)}
-              className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-lg shadow-xs hover:bg-blue-700 transition-colors cursor-pointer"
+              className="ui-button w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-blue-600 text-white text-xs font-semibold rounded-lg shadow-xs hover:bg-blue-700"
             >
               <Database size={15} />
               <span>{t("Spravovať zálohy (JSON)", "Manage backups (JSON)")}</span>

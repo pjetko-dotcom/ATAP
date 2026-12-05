@@ -4,7 +4,8 @@ import { asvsRequirements, type ASVSRequirement } from '../data/asvsData';
 import { getCurrentUserName, LOCAL_ACTIVITY_ACTOR } from '../utils/activityLog';
 import { getInitialThreatsForAnalysis, summarizeThreats, type Threat } from '../utils/threatModel';
 import { calculateAsvsCoverage } from '../utils/asvsMetrics';
-import { createLocalId, readJson, safeGetItem, safeSetItem, writeJson } from '../utils/storage';
+import { createLocalId, safeGetItem, writeJson } from '../utils/storage';
+import { captureVersionWorkspace, commitVersionWrites, versionRestoreWrites } from '../utils/versionWorkspace';
 
 export interface Analysis {
   id: string;
@@ -20,6 +21,23 @@ export interface Analysis {
 }
 
 const STORAGE_KEY = 'atap_analyses';
+
+function readCurrentAnalyses(): Analysis[] {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw === null) throw new Error("Analysis workspace is unavailable.");
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw new Error("Invalid analysis workspace.");
+  return parsed;
+}
+
+function reportVersionError(error: unknown): never {
+  const message = error instanceof Error ? error.message : "Version update failed.";
+  console.error("Analysis version update failed", error);
+  window.dispatchEvent(new CustomEvent("storage_workspace_update", {
+    detail: { type: "storage-error", message },
+  }));
+  throw error instanceof Error ? error : new Error(message);
+}
 
 const SEED_V1_THREATS: Threat[] = [
   {
@@ -277,126 +295,75 @@ export function useAnalyses() {
       createdBy?: string;
     }
   ) => {
-    const targetAnalysis = analyses.find(a => a.id === analysisId);
-    if (!targetAnalysis) return null;
-
-    const versionNumber = params.versionNumber || targetAnalysis.currentVersion || "1.0";
-    
-    // 1. Gather all current state for this analysis from localStorage
-    const asvsKey = `atap_asvs_v5_${analysisId}`;
-    const threatsKey = `atap_threats_${analysisId}`;
-    const contextKey = `atap_context_${analysisId}`;
-    const triageKey = `atap_triage_v5_${analysisId}`;
-    const logsKey = `atap_logs_v5_${analysisId}`;
-    const targetLvlKey = `atap_asvs_target_level_${analysisId}`;
-    const architectureKey = `atap_architecture_${analysisId}`;
-
-    let reqsList: any[] = [];
     try {
-      const stored = localStorage.getItem(asvsKey);
-      if (stored) reqsList = JSON.parse(stored);
-    } catch (e) {}
-
-    let threatsList: any[] = getInitialThreatsForAnalysis(analysisId);
-    try {
-      const stored = localStorage.getItem(threatsKey);
-      if (stored) threatsList = JSON.parse(stored);
-    } catch (e) {}
-
-    let contextData: any = null;
-    try {
-      const stored = localStorage.getItem(contextKey);
-      if (stored) contextData = JSON.parse(stored);
-    } catch (e) {}
-
-    let triageAnswers: any = {};
-    try {
-      const stored = localStorage.getItem(triageKey);
-      if (stored) triageAnswers = JSON.parse(stored);
-    } catch (e) {}
-
-    let logsList: any[] = [];
-    try {
-      const stored = localStorage.getItem(logsKey);
-      if (stored) logsList = JSON.parse(stored);
-    } catch (e) {}
-
-    let architectureData: NonNullable<AnalysisVersionSnapshot["data"]["architecture"]> = {};
-    try {
-      const stored = localStorage.getItem(architectureKey);
-      if (stored) architectureData = JSON.parse(stored);
-    } catch (e) {}
-
-    const storedTargetLevel = localStorage.getItem(targetLvlKey);
-    const targetLevel = storedTargetLevel === "all" ? "all" : Number(storedTargetLevel) || undefined;
-
-    const assessmentLevel = targetLevel ?? (Number(targetAnalysis.asvsLevel) || 2);
-    const assessmentRequirements = reqsList.filter((r: any) =>
-      assessmentLevel === "all" || r.level <= assessmentLevel
-    );
-    const asvsCoverage = calculateAsvsCoverage(assessmentRequirements);
-    const openFindings = assessmentRequirements.filter((r: any) =>
-      (r.status === "Missing" || r.status === "Partial")
-    ).length;
-    const threatSummary = summarizeThreats(threatsList);
-    const totalOpenThreats = threatSummary.open;
-    const criticalRisks = threatSummary.openHighOrCritical;
-
-    // 2. Build snapshot
-    const snapshot: AnalysisVersionSnapshot = {
-      version: versionNumber,
-      label: params.label || `Finálna verzia ${versionNumber}`,
-      createdAt: new Date().toISOString(),
-      createdBy: params.createdBy || getCurrentUserName(),
-      status: "Final",
-      changeSummary: params.changeSummary || `Verzia ${versionNumber} bola finalizovaná a uzatvorená.`,
-      asvsLevel: targetAnalysis.asvsLevel || "2",
-      metrics: {
-        asvsCoverage,
-        totalOpenThreats,
-        criticalRisks,
-        openFindings,
-        totalImplemented: assessmentRequirements.filter((r: any) => r.status === "Implemented").length,
-        totalReqs: assessmentRequirements.length
-      },
-      data: {
-        context: contextData,
-        asvsReqs: reqsList,
-        triageAnswers,
-        threats: threatsList,
-        logs: logsList,
-        targetLevel,
-        systemType: targetAnalysis.systemType,
-        architecture: architectureData,
+      const current = readCurrentAnalyses();
+      const targetAnalysis = current.find(a => a.id === analysisId);
+      if (!targetAnalysis) throw new Error("Analysis not found.");
+      const versionNumber = params.versionNumber || targetAnalysis.currentVersion || "1.0";
+      const existingVersions = targetAnalysis.versions || [];
+      if (existingVersions.some(v => v.version === versionNumber)) {
+        throw new Error(`Version ${versionNumber} already exists and cannot be overwritten.`);
       }
-    };
 
-    // 3. Update existing version list or append
-    const existingVersions = targetAnalysis.versions || [];
-    const filteredVersions = existingVersions.filter(v => v.version !== versionNumber);
-    const updatedVersions = [...filteredVersions, snapshot].sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }));
-
-    // 4. Log audit trail
-    const auditLog = {
-      id: Date.now().toString(),
-      action: `Verzia v${versionNumber} bola úspešne finalizovaná a uzamknutá (Status: Final).`,
-      user: params.createdBy || getCurrentUserName(),
-      time: "Práve teraz"
-    };
-    try {
-      localStorage.setItem(logsKey, JSON.stringify([auditLog, ...logsList]));
-    } catch (e) {}
-
-    // 5. Update analysis record
-    updateAnalysis(analysisId, {
-      status: "Final",
-      currentVersion: versionNumber,
-      versions: updatedVersions
-    });
-
-    window.dispatchEvent(new Event("storage_workspace_update"));
-    return snapshot;
-  }, [analyses, updateAnalysis]);
+      const { values, data } = captureVersionWorkspace(localStorage, analysisId);
+      const reqsList = data.asvsReqs ?? (values.legacyAsvsReqs === null
+        ? asvsRequirements : JSON.parse(values.legacyAsvsReqs));
+      const threatsList = data.threats ?? getInitialThreatsForAnalysis(analysisId);
+      const assessmentLevel = data.targetLevel ?? (Number(targetAnalysis.asvsLevel) || 2);
+      const assessmentRequirements = reqsList.filter((r: ASVSRequirement) =>
+        assessmentLevel === "all" || r.level <= assessmentLevel
+      );
+      const threatSummary = summarizeThreats(threatsList as Threat[]);
+      const snapshot: AnalysisVersionSnapshot = {
+        version: versionNumber,
+        label: params.label || `Finálna verzia ${versionNumber}`,
+        createdAt: new Date().toISOString(),
+        createdBy: params.createdBy || getCurrentUserName(),
+        status: "Final",
+        changeSummary: params.changeSummary || `Verzia ${versionNumber} bola finalizovaná a uzatvorená.`,
+        asvsLevel: targetAnalysis.asvsLevel || "2",
+        metrics: {
+          asvsCoverage: calculateAsvsCoverage(assessmentRequirements),
+          totalOpenThreats: threatSummary.open,
+          criticalRisks: threatSummary.openHighOrCritical,
+          openFindings: assessmentRequirements.filter((r: ASVSRequirement) => r.status === "Missing" || r.status === "Partial").length,
+          totalImplemented: assessmentRequirements.filter((r: ASVSRequirement) => r.status === "Implemented").length,
+          totalReqs: assessmentRequirements.length,
+        },
+        data: { ...data, systemType: targetAnalysis.systemType },
+        workspace: {
+          format: 1,
+          values,
+          metadata: {
+            name: targetAnalysis.name,
+            businessOwners: targetAnalysis.businessOwners,
+            systemType: targetAnalysis.systemType,
+            asvsLevel: targetAnalysis.asvsLevel,
+            demoScenario: targetAnalysis.demoScenario ?? null,
+          },
+        },
+      };
+      versionRestoreWrites(snapshot, analysisId);
+      const versions = [...existingVersions, snapshot].sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }));
+      const updated = current.map(a => a.id === analysisId
+        ? { ...a, status: "Final", currentVersion: versionNumber, versions } : a);
+      const auditLog = {
+        id: Date.now().toString(),
+        action: `Verzia v${versionNumber} bola úspešne finalizovaná a uzamknutá (Status: Final).`,
+        user: params.createdBy || getCurrentUserName(),
+        time: "Práve teraz",
+      };
+      commitVersionWrites(localStorage, new Map([
+        [`atap_logs_v5_${analysisId}`, JSON.stringify([auditLog, ...(data.logs ?? [])])],
+        [STORAGE_KEY, JSON.stringify(updated)],
+      ]));
+      setAnalyses(updated);
+      window.dispatchEvent(new Event("storage_workspace_update"));
+      return snapshot;
+    } catch (error) {
+      return reportVersionError(error);
+    }
+  }, []);
 
   /**
    * Create a new version continuing from the previous state.
@@ -410,51 +377,45 @@ export function useAnalyses() {
       cloneFromVersion?: string;
     }
   ) => {
-    const targetAnalysis = analyses.find(a => a.id === analysisId);
-    if (!targetAnalysis) return false;
-
-    // If cloning from a specific historical snapshot, restore its keys
-    if (params?.cloneFromVersion && targetAnalysis.versions) {
-      const snap = targetAnalysis.versions.find(v => v.version === params.cloneFromVersion);
-      if (snap?.data) {
-        if (snap.data.asvsReqs) {
-          localStorage.setItem(`atap_asvs_v5_${analysisId}`, JSON.stringify(snap.data.asvsReqs));
-        }
-        if (snap.data.threats) {
-          localStorage.setItem(`atap_threats_${analysisId}`, JSON.stringify(snap.data.threats));
-        }
-        if (snap.data.context) {
-          localStorage.setItem(`atap_context_${analysisId}`, JSON.stringify(snap.data.context));
-        }
-        if (snap.data.triageAnswers) {
-          localStorage.setItem(`atap_triage_v5_${analysisId}`, JSON.stringify(snap.data.triageAnswers));
-        }
-      }
-    }
-
-    // Add audit log
-    const logsKey = `atap_logs_v5_${analysisId}`;
     try {
-      const storedLogs = localStorage.getItem(logsKey);
-      const prevLogs = storedLogs ? JSON.parse(storedLogs) : [];
+      const current = readCurrentAnalyses();
+      const targetAnalysis = current.find(a => a.id === analysisId);
+      if (!targetAnalysis) throw new Error("Analysis not found.");
+      if (!newVersionNumber || newVersionNumber === targetAnalysis.currentVersion ||
+          targetAnalysis.versions?.some(v => v.version === newVersionNumber)) {
+        throw new Error("The new version number must be unique.");
+      }
+      const snapshot = params?.cloneFromVersion
+        ? targetAnalysis.versions?.find(v => v.version === params.cloneFromVersion) : undefined;
+      if (params?.cloneFromVersion && !snapshot) throw new Error("Source version not found.");
+      const writes = snapshot ? versionRestoreWrites(snapshot, analysisId) : new Map<string, string | null>();
+      const metadata = snapshot?.workspace?.metadata;
+      const logsKey = `atap_logs_v5_${analysisId}`;
+      const rawLogs = snapshot ? writes.get(logsKey) : localStorage.getItem(logsKey);
+      const prevLogs = rawLogs === null || rawLogs === undefined ? [] : JSON.parse(rawLogs);
+      if (!Array.isArray(prevLogs)) throw new Error("Invalid audit log in workspace.");
       const newLog = {
         id: Date.now().toString(),
-        action: `Vytvorená nová pracovná verzia v${newVersionNumber} (zo stavu v${targetAnalysis.currentVersion}).`,
+        action: `Vytvorená nová pracovná verzia v${newVersionNumber} (zo stavu v${snapshot?.version ?? targetAnalysis.currentVersion}).`,
         user: getCurrentUserName(),
         time: "Práve teraz"
       };
-      localStorage.setItem(logsKey, JSON.stringify([newLog, ...prevLogs]));
-    } catch (e) {}
-
-    // Update analysis status to Draft with new version
-    updateAnalysis(analysisId, {
-      currentVersion: newVersionNumber,
-      status: "Draft"
-    });
-
-    window.dispatchEvent(new Event("storage_workspace_update"));
-    return true;
-  }, [analyses, updateAnalysis]);
+      writes.set(logsKey, JSON.stringify([newLog, ...prevLogs]));
+      const updated = current.map(a => {
+        if (a.id !== analysisId) return a;
+        const restored = metadata ? { ...a, ...metadata, demoScenario: metadata.demoScenario ?? undefined } : a;
+        return { ...restored, currentVersion: newVersionNumber, status: "Draft" };
+      });
+      writes.set(STORAGE_KEY, JSON.stringify(updated));
+      commitVersionWrites(localStorage, writes);
+      setAnalyses(updated);
+      window.dispatchEvent(new Event("storage_workspace_update"));
+      if (snapshot) window.dispatchEvent(new Event("atap_backup_restored"));
+      return true;
+    } catch (error) {
+      return reportVersionError(error);
+    }
+  }, []);
 
   return { 
     analyses, 

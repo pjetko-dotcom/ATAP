@@ -150,7 +150,7 @@ export function ApplicationContext() {
           <button
             type="button"
             onClick={() => setIsCategorizationModalOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-white text-blue-700 border border-blue-200 rounded-md text-sm font-semibold hover:bg-blue-50 transition-colors cursor-pointer shadow-xs"
+            className="ui-button flex items-center gap-1.5 px-3.5 py-2 bg-white text-blue-700 border border-blue-200 rounded-lg text-sm font-semibold hover:bg-blue-50 shadow-xs"
           >
             <SlidersHorizontal size={15} className="text-blue-600" />
             <span>{t("Kategorizácia projektu (ASVS)", "Project categorization (ASVS)")}</span>
@@ -159,7 +159,7 @@ export function ApplicationContext() {
             type="button"
             id="save-context-btn"
             onClick={() => handleSubmit()}
-            className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-md shadow-sm transition-all cursor-pointer ${
+            className={`ui-button flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg shadow-sm ${
               isSaved 
                 ? "bg-emerald-600 text-white" 
                 : "bg-blue-600 hover:bg-blue-700 text-white"
@@ -171,7 +171,7 @@ export function ApplicationContext() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 max-w-3xl">
+      <div className="ui-panel p-4 sm:p-6 max-w-3xl">
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1">{t("Obchodný účel", "Business Purpose")}</label>

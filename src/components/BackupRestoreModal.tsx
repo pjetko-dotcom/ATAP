@@ -214,6 +214,8 @@ export function BackupRestoreModal({
         if (onRestoreSuccess) {
           onRestoreSuccess(result.projectNames);
         }
+        // Remount workspace and settings providers before stale in-memory state can overwrite restored data.
+        window.location.reload();
         // Reset file selection
         setSelectedFile(null);
         setFileContent(null);
@@ -352,7 +354,7 @@ export function BackupRestoreModal({
                   </div>
                   <button
                     onClick={handleExportSingle}
-                    className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                    className="ui-button px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 shrink-0"
                   >
                     <Download size={14} />
                     <span>{t("Stiahnuť JSON", "Download JSON")}</span>
@@ -367,7 +369,7 @@ export function BackupRestoreModal({
                     <h4 className="font-bold text-slate-800 text-sm">{t("Všetky projekty (Kompletný archív)", "All projects (Complete archive)")}</h4>
                   </div>
                   <p className="text-xs text-slate-600 mt-1">
-                    {t("Exportuje všetky analýzy a projekty evidované vo vašom lokálnom úložisku do jedného súboru.", "Exports all analyses and projects in local storage to one file.")}
+                    {t("Exportuje všetky projekty a nastavenia aplikácie do jedného súboru.", "Exports all projects and application settings to one file.")}
                   </p>
                   <p className="text-[11px] text-slate-400 mt-1">
                     {t("Ideálne pre offline zálohu, zmenu počítača alebo migráciu.", "Suitable for offline backup, changing computers or migration.")}
@@ -375,7 +377,7 @@ export function BackupRestoreModal({
                 </div>
                 <button
                   onClick={handleExportAll}
-                  className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                  className="ui-button px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 shrink-0"
                 >
                   <Download size={14} />
                   <span>{t("Stiahnuť archív", "Download archive")}</span>
@@ -485,7 +487,7 @@ export function BackupRestoreModal({
                       </label>
                     </div>
                     <p className="text-xs text-slate-600 mt-2">
-                      {t("Staršie zálohy bez zistení alebo kategorizácie ich pri prepísaní nezmenia; v novom projekte budú chýbať.", "Older backups without findings or categorization leave existing data unchanged when overwriting; a new project will not contain it.")}
+                      {t("Kompletný archív obnoví aj nastavenia aplikácie v oboch režimoch; ostatné projekty zostanú zachované. Stránka sa po obnove načíta znova.", "A complete archive also restores application settings in both modes; other projects remain unchanged. The page reloads after restore.")}
                     </p>
                   </div>
                 </div>
@@ -496,7 +498,7 @@ export function BackupRestoreModal({
                 <button
                   onClick={handleRestore}
                   disabled={isProcessing}
-                  className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-lg text-xs font-bold shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="ui-button w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-lg text-xs font-bold shadow-xs flex items-center justify-center gap-2"
                 >
                   {isProcessing ? (
                     <>

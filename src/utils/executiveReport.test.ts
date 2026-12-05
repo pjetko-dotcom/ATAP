@@ -33,7 +33,7 @@ test("merges partial saved ASVS data with canonical workspace requirements and s
   assert.equal(report.defaultCount, report.scoped.length - 3);
   assert.equal(report.scoped.find(r => r.id === first.id)?.title, first.title);
   assert.equal(report.scoped.find(r => r.id === second.id)?.notes, "Evidence");
-  assert.deepEqual(getExecutiveCoverage(report.scoped), { evaluated: 3, score: 50, pending: 0 });
+  assert.deepEqual(getExecutiveCoverage(report.scoped), { evaluated: 3, score: 50, pending: report.scoped.length - 3 });
   assert.equal(getExecutiveCoverage(report.scoped).score, calculateAsvsCoverage(report.scoped));
   assert.deepEqual(report.threatSummary, { total: 3, open: 2, openHighOrCritical: 1, mitigated: 0 });
 });
@@ -45,7 +45,7 @@ test("supports all levels, pending and an undefined score when no requirements w
     atap_threats_a: "[]",
   }), "a", 1);
   assert.equal(report.scoped.length, asvsRequirements.length);
-  assert.deepEqual(getExecutiveCoverage(report.scoped), { evaluated: 0, score: null, pending: 1 });
+  assert.deepEqual(getExecutiveCoverage(report.scoped), { evaluated: 0, score: null, pending: asvsRequirements.length });
   assert.deepEqual(getExecutiveCoverage([]), { evaluated: 0, score: null, pending: 0 });
 });
 

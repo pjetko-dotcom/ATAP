@@ -1215,7 +1215,7 @@ export function ArchitectureModel() {
         <div className="flex items-center gap-2">
           <button
             onClick={openAddComponentModal}
-            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="ui-button px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5"
           >
             <Plus size={14} />
             <span>{t("Nový komponent", "New component")}</span>
@@ -1229,7 +1229,7 @@ export function ArchitectureModel() {
               }
               openAddFlowModal(components[0].id, components[1].id);
             }}
-            className="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="ui-button px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5"
           >
             <Plus size={14} />
             <span>{t("Prepojiť tokom dát", "Connect with data flow")}</span>

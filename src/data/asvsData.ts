@@ -34,6 +34,9 @@ export interface ASVSRequirement {
   traceability: { id: string; color: string }[];
   notes: string;
   triageReason?: string;
+  triageRuleIds?: string[];
+  triagePreviousStatus?: ASVSRequirement["status"];
+  assessmentModelVersion?: 2;
 }
 
 export const ASVS_VERSION = "5.0.0";
@@ -815,7 +818,7 @@ export const asvsSections: ASVSSection[] = [
   }
 ];
 
-export const asvsTriageQuestions: ASVSTriageQuestion[] = [
+const triageQuestionCatalog: ASVSTriageQuestion[] = [
   {
     "id": "triage-webrtc",
     "category": "WebRTC & Real-Time Media",
@@ -837,8 +840,8 @@ export const asvsTriageQuestions: ASVSTriageQuestion[] = [
   {
     "id": "triage-oauth-auth-server",
     "category": "OAuth 2.0 Authorization Server",
-    "question": "Implementuje aplikácia vlastný OAuth 2.0 Authorization Server / Token Endpoint?",
-    "description": "Ak je aplikácia len OAuth klient alebo resource server a sama nevydáva autorizačné tokeny tretím stranám, požiadavky V10.4 nie sú potrebné.",
+    "question": "Je autorizačný server OAuth súčasťou hodnoteného systému?",
+    "description": "Zahrňte aj poskytovateľa prevádzkovaného iným tímom, ak je súčasťou dohodnutého rozsahu. Ak neviete, zvoľte Neviem.",
     "targetScope": "section",
     "chapterId": 10,
     "sectionId": "V10.4",
@@ -847,8 +850,8 @@ export const asvsTriageQuestions: ASVSTriageQuestion[] = [
   {
     "id": "triage-openid-provider",
     "category": "OpenID Provider",
-    "question": "Pôsobí aplikácia ako OpenID Provider (vydáva ID tokeny používateľom)?",
-    "description": "Ak aplikácia nie je poskytovateľom identity (OpenID Provider), kontroly sekcie V10.6 sú nepotrebné.",
+    "question": "Je poskytovateľ identity OpenID Provider súčasťou hodnoteného systému?",
+    "description": "Poskytovateľ vydáva ID tokeny; zahrňte aj službu iného tímu, ak patrí do hodnoteného rozsahu.",
     "targetScope": "section",
     "chapterId": 10,
     "sectionId": "V10.6",
@@ -857,8 +860,8 @@ export const asvsTriageQuestions: ASVSTriageQuestion[] = [
   {
     "id": "triage-jwt-tokens",
     "category": "Self-contained Tokeny (JWT / PASETO)",
-    "question": "Používa aplikácia samostatné kryptografické tokeny (napr. JWT, PASETO, Macaroons)?",
-    "description": "Ak aplikácia využíva len klasické stavové opaque session cookies ukladané na serveri, kapitola V9 je irelevantná.",
+    "question": "Používa niektorá časť hodnoteného systému samostatné bezpečnostné tokeny (napr. JWT, PASETO alebo Macaroons)?",
+    "description": "Zahrňte aj tokeny overované externými komponentmi v rozsahu. Ak si nie ste istí, zvoľte Neviem.",
     "targetScope": "chapter",
     "chapterId": 9,
     "affectsLabel": "7 požiadaviek (V9.1.1 – V9.2.4)"
@@ -1115,8 +1118,8 @@ export const asvsTriageQuestions: ASVSTriageQuestion[] = [
   {
     "id": "triage-csv-formula-export",
     "category": "Export do CSV a tabuliek (Formula Injection)",
-    "question": "Umožňuje aplikácia exportovať používateľské dáta do formátu CSV alebo tabuliek (Excel / Calc)?",
-    "description": "Ak aplikácia neposkytuje export dát do tabuľkových formátov, ochrana pred CSV / Formula Injection v V1.2.10 je irelevantná.",
+    "question": "Exportuje aplikácia akékoľvek údaje do CSV alebo tabuliek (Excel / Calc)?",
+    "description": "Zahrňte aj údaje pochádzajúce z importov alebo iných systémov. Ak si nie ste istí, zvoľte Neviem.",
     "targetScope": "custom",
     "chapterId": 1,
     "reqIds": [
@@ -1206,8 +1209,8 @@ export const asvsTriageQuestions: ASVSTriageQuestion[] = [
   {
     "id": "triage-oauth-client",
     "category": "OAuth 2.0 Klient",
-    "question": "Pôsobí aplikácia ako OAuth 2.0 klient pristupujúci k externým chráneným API v mene používateľa?",
-    "description": "Ak aplikácia sama o sebe nepristupuje k externým OAuth 2.0 zdrojom prostredníctvom prístupových tokenov, sekcia V10.2 je irelevantná.",
+    "question": "Je OAuth klient súčasťou hodnoteného systému?",
+    "description": "Zahrňte klientov používajúcich OAuth aj na strojovú komunikáciu alebo prihlasovanie. Ak neviete, zvoľte Neviem.",
     "targetScope": "section",
     "chapterId": 10,
     "sectionId": "V10.2",
@@ -1216,8 +1219,8 @@ export const asvsTriageQuestions: ASVSTriageQuestion[] = [
   {
     "id": "triage-oauth-resource-server",
     "category": "OAuth 2.0 Resource Server",
-    "question": "Pôsobí aplikácia ako chránené rozhranie (OAuth Resource Server) overujúce Bearer tokeny vydané externým Authorization Serverom?",
-    "description": "Ak aplikácia nechraňuje svoje API pomocou OAuth 2.0 access tokenov, sekcia V10.3 je irelevantná.",
+    "question": "Je OAuth resource server súčasťou hodnoteného systému?",
+    "description": "Ide o službu chrániacu zdroje pomocou OAuth prístupových tokenov. Zahrňte aj integrované komponenty v rozsahu.",
     "targetScope": "section",
     "chapterId": 10,
     "sectionId": "V10.3",
@@ -1226,8 +1229,8 @@ export const asvsTriageQuestions: ASVSTriageQuestion[] = [
   {
     "id": "triage-oidc-client",
     "category": "OpenID Connect (OIDC) Klient",
-    "question": "Pôsobí aplikácia ako OpenID Connect (OIDC) klient prihlasujúci používateľov cez ID tokeny?",
-    "description": "Ak aplikácia nepoužíva OIDC prihlasovací protokol (alebo používa iné metódy), sekcia V10.5 je irelevantná.",
+    "question": "Je OpenID Connect (OIDC) klient súčasťou hodnoteného systému?",
+    "description": "Napríklad aplikácia, ktorá používa OIDC na prihlasovanie. Ak neviete, zvoľte Neviem.",
     "targetScope": "section",
     "chapterId": 10,
     "sectionId": "V10.5",
@@ -1255,7 +1258,18 @@ export const asvsTriageQuestions: ASVSTriageQuestion[] = [
   }
 ];
 
-export const asvsRequirements: ASVSRequirement[] = [
+// Only rules whose entire target is specific to the stated technology are automatic.
+const safeTriageIds = new Set([
+  "triage-webrtc", "triage-oauth-oidc", "triage-jwt-tokens",
+  "triage-oauth-auth-server", "triage-openid-provider", "triage-oauth-client",
+  "triage-oauth-resource-server", "triage-oidc-client",
+  "triage-cookies", "triage-graphql", "triage-websocket",
+  "triage-ldap-xpath", "triage-latex-rendering",
+  "triage-csv-formula-export", "triage-svg-content",
+]);
+export const asvsTriageQuestions = triageQuestionCatalog.filter(question => safeTriageIds.has(question.id));
+
+const canonicalRequirements: ASVSRequirement[] = [
   {
     "id": "V1.1.1",
     "chapterId": 1,
@@ -5742,6 +5756,12 @@ export const asvsRequirements: ASVSRequirement[] = [
     "notes": ""
   }
 ];
+
+export const asvsRequirements: ASVSRequirement[] = canonicalRequirements.map(requirement => ({
+  ...requirement,
+  status: "Pending",
+  assessmentModelVersion: 2,
+}));
 
 /**
  * Returns requirement IDs affected by a given triage question.

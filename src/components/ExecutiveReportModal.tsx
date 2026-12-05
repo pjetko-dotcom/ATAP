@@ -194,7 +194,7 @@ export function ExecutiveReportModal({
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <button
               onClick={handlePrint}
-              className="px-2.5 sm:px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="ui-button px-2.5 sm:px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm"
             >
               <Printer size={14} />
               <span className="hidden sm:inline">{t("Tlačiť / Uložiť ako PDF", "Print / Save as PDF")}</span>

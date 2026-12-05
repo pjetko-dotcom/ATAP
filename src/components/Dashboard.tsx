@@ -175,17 +175,17 @@ export function Dashboard() {
 
   return (
     <div className="flex flex-col h-full bg-slate-50">
-      <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 flex-shrink-0">
+      <header className="min-h-16 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 flex-shrink-0">
         <div>
           <h2 className="text-lg font-bold text-slate-800 tracking-tight flex items-center gap-2">
             <LayoutTemplate size={20} className="text-blue-600" />
             {t("Pracovný priestor modelovania hrozieb a súladu", "Threat Modeling & Compliance Workspace")}
           </h2>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setIsBackupModalOpen(true)}
-            className="px-3.5 py-2 text-sm bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg font-semibold shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
+            className="ui-button px-3.5 py-2 text-sm bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg font-semibold shadow-xs transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
             title={t("Exportovať alebo obnoviť projekty zo zálohy JSON", "Export or restore projects from a JSON backup")}
           >
             <Database size={15} className="text-slate-500" />
@@ -193,7 +193,7 @@ export function Dashboard() {
           </button>
           <Link 
             to="/analysis/new" 
-            className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow-sm transition-colors flex items-center gap-2 cursor-pointer"
+            className="ui-button px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow-sm transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
             <Plus size={16} />
             {t("Nová analýza", "New Analysis")}
@@ -201,18 +201,18 @@ export function Dashboard() {
         </div>
       </header>
 
-      <div className="flex-1 p-8 overflow-y-auto custom-scrollbar">
+      <div className="flex-1 p-4 sm:p-6 overflow-y-auto custom-scrollbar">
         {/* Welcome Section */}
-        <div className="mb-8">
+        <div className="mb-6">
           <h1 className="text-2xl font-extrabold text-slate-800 tracking-tight">{t("Prehľad bezpečnostných hodnotení", "Security Assessment Dashboard")}</h1>
-          <p className="text-slate-500 text-sm mt-1">{t("Prepojte návrhy architektúry s požiadavkami ASVS 5.0 a registrami hrozieb STRIDE.", "Cross-reference software architecture designs with ASVS 5.0 compliance checklists and STRIDE threat registers.")}</p>
+          <p className="text-slate-600 text-sm mt-1">{t("Prepojte návrhy architektúry s požiadavkami ASVS 5.0 a registrami hrozieb STRIDE.", "Cross-reference software architecture designs with ASVS 5.0 compliance checklists and STRIDE threat registers.")}</p>
         </div>
 
-        <details className="mb-6 rounded-xl border border-blue-200 bg-white">
-          <summary className="cursor-pointer rounded-xl px-5 py-4 font-bold text-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+        <details className="mb-6 rounded-xl border border-slate-200 bg-white shadow-sm">
+          <summary className="cursor-pointer rounded-xl px-5 py-3 font-bold text-blue-900 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
             {t("Ukážkové projekty", "Example projects")}
           </summary>
-          <div className="border-t border-blue-100 px-5 py-4 text-sm text-slate-700">
+          <div className="border-t border-slate-200 px-5 py-4 text-sm text-slate-700">
             <p>{t(
               "Vzorové údaje a návrhy nie sú overením skutočného nasadenia. PHP backend je hypotetický návrh; obe analýzy vychádzajú z predpokladov TLS 1.3 a CSP.",
               "Example data and proposals do not verify a real deployment. The PHP backend is a hypothetical design; both assessments assume TLS 1.3 and CSP."
@@ -220,7 +220,7 @@ export function Dashboard() {
             <ul className="mt-3 space-y-3">
               {analyses.some(analysis => analysis.id === "1") && (
                 <li>
-                  <Link to="/analysis/1/context" className="font-semibold text-blue-700 hover:underline">
+                  <Link to="/analysis/1/context" className="rounded-sm font-semibold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
                     Retail Banking API v2.4
                   </Link>
                   <span className="text-slate-600"> — {t("pôvodná ukážková analýza", "original example assessment")}</span>
@@ -234,9 +234,9 @@ export function Dashboard() {
                 return (
                   <li key={example.scenario}>
                     {project ? (
-                      <Link to={`/analysis/${project.id}/context`} className="font-semibold text-blue-700 hover:underline">{project.name}</Link>
+                      <Link to={`/analysis/${project.id}/context`} className="rounded-sm font-semibold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">{project.name}</Link>
                     ) : (
-                      <button type="button" onClick={() => addExample(example.scenario)} className="font-semibold text-blue-700 underline hover:text-blue-900">
+                      <button type="button" onClick={() => addExample(example.scenario)} className="ui-button rounded-sm font-semibold text-blue-700 underline hover:text-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
                         {t("Pridať", "Add")}: {example.label}
                       </button>
                     )}
@@ -263,38 +263,38 @@ export function Dashboard() {
               <h2 className="font-bold text-blue-950">{t("Začnite bezpečnostné hodnotenie", "Start a security assessment")}</h2>
               <p className="mt-1 text-sm text-blue-800">{t("Vytvorte prvú analýzu alebo použite sprievodcu so štartovacou šablónou.", "Create your first analysis or use a starter template.")}</p>
             </div>
-            <Link to="/analysis/new" className="inline-flex items-center gap-2 self-start rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+            <Link to="/analysis/new" className="ui-button inline-flex items-center gap-2 self-start rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
               <Plus size={16} /> {t("Vytvoriť analýzu", "Create analysis")} <ArrowRight size={15} />
             </Link>
           </div>
         )}
 
         {/* Aggregated Stat Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase text-slate-400 tracking-wider">{t("Aktívne pracovné priestory", "Active Workspaces")}</p>
-              <p className="text-3xl font-extrabold text-slate-800 mt-2">{analyses.length}</p>
+              <p className="text-xs font-semibold uppercase text-slate-600 tracking-wide">{t("Aktívne pracovné priestory", "Active Workspaces")}</p>
+              <p className="text-3xl font-extrabold text-slate-800 mt-1">{analyses.length}</p>
             </div>
             <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center shrink-0">
               <FileText size={24} />
             </div>
           </div>
 
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase text-slate-400 tracking-wider">{t("Otvorené nedostatky ASVS", "Open ASVS Compliance Gaps")}</p>
-              <p className="text-3xl font-extrabold text-orange-600 mt-2">{totalOpenFindings || "-"}</p>
+              <p className="text-xs font-semibold uppercase text-slate-600 tracking-wide">{t("Otvorené nedostatky ASVS", "Open ASVS Compliance Gaps")}</p>
+              <p className="text-3xl font-extrabold text-orange-700 mt-1">{totalOpenFindings || "-"}</p>
             </div>
             <div className="w-12 h-12 bg-orange-50 text-orange-600 rounded-xl flex items-center justify-center shrink-0">
               <ShieldAlert size={24} />
             </div>
           </div>
 
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase text-slate-400 tracking-wider">{t("Otvorené vysoké a kritické riziká", "Open High & Critical Risks")}</p>
-              <p className="text-3xl font-extrabold text-red-600 mt-2">{totalCriticalRisks || "-"}</p>
+              <p className="text-xs font-semibold uppercase text-slate-600 tracking-wide">{t("Otvorené vysoké a kritické riziká", "Open High & Critical Risks")}</p>
+              <p className="text-3xl font-extrabold text-red-700 mt-1">{totalCriticalRisks || "-"}</p>
             </div>
             <div className="w-12 h-12 bg-red-50 text-red-600 rounded-xl flex items-center justify-center shrink-0">
               <Activity size={24} />
@@ -309,44 +309,44 @@ export function Dashboard() {
 
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
+            <table className="w-full min-w-max text-left border-collapse">
+              <thead className="bg-slate-50 text-slate-600 uppercase text-xs font-bold tracking-wide border-b border-slate-200">
                 <tr>
-                  <th className="px-6 py-4">{t("Pracovný priestor / projekt", "Workspace / Project")}</th>
-                  <th className="px-6 py-4 w-28 text-center">{t("Úroveň ASVS", "ASVS Level")}</th>
-                  <th className="px-6 py-4 w-32">{t("Stav", "Status")}</th>
-                  <th className="px-6 py-4 w-48">{t("Pokrok ASVS", "ASVS Progress")}</th>
-                  <th className="px-6 py-4 w-56">{t("Pokrok analýzy", "Analysis Progress")}</th>
-                  <th className="px-6 py-4 w-40 text-center">{t("Otvorené riziká", "Open Risks")}</th>
-                  <th className="px-6 py-4 w-20 text-right">{t("Akcie", "Actions")}</th>
+                  <th className="px-4 py-3">{t("Pracovný priestor / projekt", "Workspace / Project")}</th>
+                  <th className="px-4 py-3 w-28 text-center">{t("Úroveň ASVS", "ASVS Level")}</th>
+                  <th className="px-4 py-3 w-32">{t("Stav", "Status")}</th>
+                  <th className="px-4 py-3 w-48">{t("Pokrok ASVS", "ASVS Progress")}</th>
+                  <th className="px-4 py-3 w-56">{t("Pokrok analýzy", "Analysis Progress")}</th>
+                  <th className="px-4 py-3 w-40 text-center">{t("Otvorené riziká", "Open Risks")}</th>
+                  <th className="px-4 py-3 w-20 text-right">{t("Akcie", "Actions")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-slate-200 text-sm">
                 {enrichedAnalyses.map(analysis => (
-                  <tr key={analysis.id} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="px-6 py-4">
+                  <tr key={analysis.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-4 py-3">
                       <Link 
                         to={`/analysis/${analysis.id}/asvs`} 
-                        className="font-bold text-blue-600 hover:text-blue-700 transition-colors hover:underline"
+                        className="rounded-sm font-bold text-blue-700 hover:text-blue-800 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                       >
                         {analysis.name || t("Analýza bez názvu", "Untitled Analysis")}
                       </Link>
                       {(analysis.id === "1" || analysis.demoScenario) && (
-                        <span className="ml-2 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-800">{t("Ukážka", "Example")}</span>
+                        <span className="ml-2 rounded bg-blue-50 px-1.5 py-0.5 text-xs font-semibold text-blue-800">{t("Ukážka", "Example")}</span>
                       )}
-                      <p className="text-xs text-slate-400 mt-0.5">{t("Vytvorené", "Created on")} {new Date(analysis.createdAt).toLocaleDateString(language === "sk" ? "sk-SK" : "en-GB")}</p>
+                      <p className="text-xs text-slate-600 mt-0.5">{t("Vytvorené", "Created on")} {new Date(analysis.createdAt).toLocaleDateString(language === "sk" ? "sk-SK" : "en-GB")}</p>
                     </td>
-                    <td className="px-6 py-4 text-center">
+                    <td className="px-4 py-3 text-center">
                       <span className="px-2.5 py-1 bg-slate-100 text-slate-700 text-xs font-bold rounded-full">
                         L{analysis.asvsLevel}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
-                      <span className="px-2 py-0.5 bg-yellow-50 text-yellow-700 border border-yellow-200 text-[10px] font-bold rounded-md uppercase tracking-wide">
+                    <td className="px-4 py-3">
+                      <span className="px-2 py-0.5 bg-yellow-50 text-yellow-800 border border-yellow-200 text-xs font-bold rounded-md uppercase tracking-wide">
                         {analysis.status}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <div className="w-24 bg-slate-100 h-2 rounded-full overflow-hidden shrink-0 border border-slate-200">
                           <div 
@@ -357,7 +357,7 @@ export function Dashboard() {
                         <span className="text-xs font-bold text-slate-600">{analysis.metrics.asvsCoverage}%</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-3">
                       <div className="flex items-center gap-1" aria-label={t(`${analysis.progress.filter(step => step.complete).length} z 5 častí analýzy dokončených`, `${analysis.progress.filter(step => step.complete).length} of 5 analysis steps completed`)}>
                         {analysis.progress.map(step => (
                           <Link
@@ -365,7 +365,7 @@ export function Dashboard() {
                             to={`/analysis/${analysis.id}/${step.path}`}
                             title={`${progressLabel(step.label, language)}: ${step.complete ? t("dokončené", "complete") : t("otvoriť", "open")}`}
                             aria-label={`${progressLabel(step.label, language)}: ${step.complete ? t("dokončené", "complete") : t("nedokončené", "incomplete")}, ${t("otvoriť", "open")}`}
-                            className={`inline-flex h-7 w-7 items-center justify-center rounded-full ${step.complete ? "text-emerald-600 hover:bg-emerald-50" : "text-slate-300 hover:bg-blue-50 hover:text-blue-600"}`}
+                            className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${step.complete ? "text-emerald-700 hover:bg-emerald-50" : "text-slate-500 hover:bg-blue-50 hover:text-blue-700"}`}
                           >
                             {step.complete ? <CheckCircle2 size={17} /> : <Circle size={16} />}
                           </Link>
@@ -374,7 +374,7 @@ export function Dashboard() {
                       </div>
                       <Link
                         to={`/analysis/${analysis.id}/${analysis.progress.find(step => !step.complete)?.path || "export"}`}
-                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline"
+                        className="mt-1 inline-flex items-center gap-1 rounded-sm text-xs font-medium text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                       >
                         {analysis.progress.find(step => !step.complete)?.label
                           ? `${t("Pokračovať", "Continue")}: ${progressLabel(analysis.progress.find(step => !step.complete)!.label, language)}`
@@ -382,20 +382,20 @@ export function Dashboard() {
                         <ArrowRight size={11} />
                       </Link>
                     </td>
-                    <td className="px-6 py-4 text-center">
+                    <td className="px-4 py-3 text-center">
                       {analysis.metrics.totalOpenThreats > 0 ? (
                         <span className="inline-flex items-center justify-center px-2.5 py-1 text-xs font-bold bg-orange-50 text-orange-700 rounded-full border border-orange-200">
                           {analysis.metrics.totalOpenThreats} {t("otvorených", "Open")} ({analysis.metrics.criticalRisks} High/Critical)
                         </span>
                       ) : (
-                        <span className="text-xs text-slate-400">{t("Žiadne", "None logged")}</span>
+                        <span className="text-xs text-slate-600">{t("Žiadne", "None logged")}</span>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button 
                           onClick={() => setRenameTarget({ id: analysis.id, name: analysis.name || 'Untitled Analysis' })}
-                          className="text-slate-400 hover:text-blue-600 hover:bg-blue-50 p-1.5 rounded transition-colors cursor-pointer inline-block"
+                          className="text-slate-600 hover:text-blue-700 hover:bg-blue-50 p-1.5 rounded transition-colors cursor-pointer inline-block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                           title={t("Premenovať projekt", "Rename project")}
                         >
                           <Pencil size={15} />
@@ -406,7 +406,7 @@ export function Dashboard() {
                               deleteAnalysis(analysis.id);
                             }
                           }}
-                          className="text-slate-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded transition-colors cursor-pointer inline-block"
+                          className="text-slate-600 hover:text-red-700 hover:bg-red-50 p-1.5 rounded transition-colors cursor-pointer inline-block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                           title={t("Zmazať projekt", "Delete project")}
                         >
                           <Trash2 size={15} />

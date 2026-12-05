@@ -323,7 +323,7 @@ export function ProjectCategorizationModal({
             {activeTab === "questions" ? (
               <button
                 onClick={() => setActiveTab("result")}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+                className="ui-button px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs"
               >
                 <span>{t("Zobraziť vyhodnotenie", "View evaluation")}</span>
                 <ArrowRight size={14} />
@@ -331,7 +331,7 @@ export function ProjectCategorizationModal({
             ) : (
               <button
                 onClick={() => setActiveTab("questions")}
-                className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                className="ui-button px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold"
               >
                 {t("Späť na otázky", "Back to questions")}
               </button>

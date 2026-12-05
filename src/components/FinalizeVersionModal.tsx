@@ -16,19 +16,26 @@ export function FinalizeVersionModal() {
 
   const [versionNumber, setVersionNumber] = useState(currentWorkingVersion || "1.0");
   const [label, setLabel] = useState(() => t(`Finálna verzia v${currentWorkingVersion || "1.0"}`, `Final version v${currentWorkingVersion || "1.0"}`));
-  const [changeSummary, setChangeSummary] = useState(() => t("Ukončená a schválená bezpečnostná analýza. Všetky prioritné hrozby a požiadavky OWASP ASVS boli verifikované.", "Security analysis completed and approved. All priority threats and OWASP ASVS requirements have been verified."));
+  const [changeSummary, setChangeSummary] = useState(() => t("Uložený stav bezpečnostnej analýzy.", "Saved state of the security assessment."));
   const [createdBy, setCreatedBy] = useState(getCurrentUserName);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isFinalizeModalOpen) setCreatedBy(getCurrentUserName());
-  }, [isFinalizeModalOpen]);
+    if (isFinalizeModalOpen) {
+      setCreatedBy(getCurrentUserName());
+      setVersionNumber(currentWorkingVersion || "1.0");
+      setLabel(t(`Finálna verzia v${currentWorkingVersion || "1.0"}`, `Final version v${currentWorkingVersion || "1.0"}`));
+      setError(null);
+    }
+  }, [isFinalizeModalOpen, currentWorkingVersion]);
 
   if (!isFinalizeModalOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setError(null);
     try {
       finalizeVersion({
         versionNumber: versionNumber.trim() || currentWorkingVersion,
@@ -36,6 +43,8 @@ export function FinalizeVersionModal() {
         changeSummary: changeSummary.trim(),
         createdBy: createdBy.trim()
       });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : t("Finalizácia zlyhala.", "Could not finalize the version."));
     } finally {
       setIsSubmitting(false);
     }
@@ -43,7 +52,7 @@ export function FinalizeVersionModal() {
 
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="px-6 py-5 bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -128,6 +137,8 @@ export function FinalizeVersionModal() {
             />
           </div>
 
+          {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+
           {/* Actions */}
           <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
             <button 
@@ -140,7 +151,7 @@ export function FinalizeVersionModal() {
             <button 
               type="submit"
               disabled={isSubmitting}
-              className="flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm shadow-blue-200 transition-colors cursor-pointer disabled:opacity-50"
+              className="ui-button flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm disabled:opacity-50"
             >
               <CheckCircle size={15} />
               <span>{isSubmitting ? t("Finalizujem...", "Finalizing...") : t(`Uložiť ako Final v${versionNumber}`, `Save as Final v${versionNumber}`)}</span>

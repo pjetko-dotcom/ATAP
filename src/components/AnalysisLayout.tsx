@@ -20,6 +20,7 @@ import { FinalizeVersionModal } from "./FinalizeVersionModal";
 import { NewVersionModal } from "./NewVersionModal";
 import { VersionHistoryModal } from "./VersionHistoryModal";
 import { VersionDiffModal } from "./VersionDiffModal";
+import { HistoricalSnapshotView } from "./HistoricalSnapshotView";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 import { RenameProjectModal } from "./RenameProjectModal";
 import { getCurrentUserName } from "../utils/activityLog";
@@ -331,12 +332,12 @@ function AnalysisLayoutInner() {
           {/* Version Pill & History Trigger */}
           <button 
             onClick={() => setIsHistoryModalOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 hover:bg-slate-200/80 rounded-lg border border-slate-200 text-slate-800 transition-colors cursor-pointer"
+            className="ui-button flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 hover:bg-slate-200/80 rounded-lg border border-slate-200 text-slate-800"
             title={t("Kliknite pre zobrazenie histórie verzií alebo vytvorenie novej", "View version history or create a new version")}
           >
             <GitBranch size={13} className="text-blue-600" />
             <span className="text-xs font-extrabold">v{viewingVersion}</span>
-            <span className={`px-1.5 py-0.2 text-[9px] font-bold rounded uppercase tracking-wider ${
+            <span className={`px-1.5 py-0.5 text-[11px] font-bold rounded uppercase tracking-wide ${
               isHistorical 
                 ? "bg-purple-100 text-purple-800" 
                 : currentAnalysis.status === "Final" 
@@ -350,7 +351,7 @@ function AnalysisLayoutInner() {
           <span
             role="status"
             aria-live="polite"
-            className={`hidden sm:inline-flex items-center rounded-full px-2 py-1 text-[10px] font-bold ${
+            className={`hidden sm:inline-flex items-center rounded-full px-2 py-1 text-xs font-semibold ${
               saveStatus === "saved" ? "bg-emerald-50 text-emerald-700" :
               saveStatus === "error" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"
             }`}
@@ -359,11 +360,17 @@ function AnalysisLayoutInner() {
           </span>
 
           {/* Project Switcher & Inline Rename */}
-          <ProjectSwitcher 
-            currentAnalysis={currentAnalysis}
-            onOpenRenameModal={(id, name) => setRenameModalTarget({ id, name })}
-            containerClassName="w-full sm:w-auto sm:max-w-full"
-          />
+          {isReadOnly ? (
+            <span className="text-xs text-slate-600">
+              {t("Projekt (aktuálny názov):", "Project (current name):")} {currentAnalysis.name}
+            </span>
+          ) : (
+            <ProjectSwitcher
+              currentAnalysis={currentAnalysis}
+              onOpenRenameModal={(id, name) => setRenameModalTarget({ id, name })}
+              containerClassName="w-full sm:w-auto sm:max-w-full"
+            />
+          )}
         </div>
 
         {/* Action Controls */}
@@ -375,7 +382,7 @@ function AnalysisLayoutInner() {
               const baselineVer = allVersions.length > 0 ? allVersions[0].version : "1.0";
               openDiffWithVersions(baselineVer, currentWorkingVersion);
             }}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 md:px-3 md:py-2 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 rounded-lg transition-colors shadow-2xs cursor-pointer"
+            className="ui-button flex items-center gap-1.5 px-2.5 py-1.5 md:px-3 md:py-2 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 rounded-lg shadow-2xs"
             title={t("Porovnať rozdiely medzi verziami (ASVS požiadavky, hrozby, kontext)", "Compare versions (ASVS requirements, threats, context)")}
           >
             <Scale size={14} className="text-blue-600" />
@@ -385,7 +392,7 @@ function AnalysisLayoutInner() {
           {/* History Button */}
           <button 
             onClick={() => setIsHistoryModalOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 md:px-3 md:py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors shadow-2xs cursor-pointer"
+            className="ui-button flex items-center gap-1.5 px-2.5 py-1.5 md:px-3 md:py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 rounded-lg shadow-2xs"
             title={t("Zobraziť časovú os verzií a kontrolných bodov", "View version and checkpoint timeline")}
           >
             <History size={14} className="text-slate-500" />
@@ -396,7 +403,7 @@ function AnalysisLayoutInner() {
           {currentAnalysis.status !== "Final" && !isHistorical && (
             <button 
               onClick={() => setIsFinalizeModalOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 md:px-3 md:py-2 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg transition-colors shadow-2xs cursor-pointer"
+              className="ui-button flex items-center gap-1.5 px-2.5 py-1.5 md:px-3 md:py-2 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg shadow-2xs"
               title={t("Uložiť a uzamknúť aktuálny stav ako finálnu verziu", "Save and lock the current state as a final version")}
             >
               <Lock size={14} className="text-emerald-600" />
@@ -408,7 +415,7 @@ function AnalysisLayoutInner() {
           {(currentAnalysis.status === "Final" || isHistorical) && (
             <button 
               onClick={() => setIsNewVersionModalOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 md:px-3 md:py-2 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-300 rounded-lg transition-colors shadow-2xs cursor-pointer"
+              className="ui-button flex items-center gap-1.5 px-2.5 py-1.5 md:px-3 md:py-2 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-300 rounded-lg shadow-2xs"
               title={t("Vytvoriť novú verziu analýzy a pokračovať v práci", "Create a new analysis version and continue working")}
             >
               <Sparkles size={14} className="text-blue-600" />
@@ -421,7 +428,7 @@ function AnalysisLayoutInner() {
             <button 
               id="header-save-btn"
               onClick={handleSave}
-              className={`flex items-center gap-1.5 px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm font-semibold rounded-lg transition-all shadow-sm cursor-pointer ${
+              className={`ui-button flex items-center gap-1.5 px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm font-semibold rounded-lg shadow-sm ${
                 isSaved 
                   ? "bg-emerald-600 text-white shadow-emerald-200" 
                   : "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-200"
@@ -442,7 +449,7 @@ function AnalysisLayoutInner() {
               onClick={() => setIsHeaderActionsOpen(open => !open)}
               aria-expanded={isHeaderActionsOpen}
               aria-haspopup="menu"
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg"
+              className="ui-button flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
             >
               <MoreHorizontal size={16} />
               <span>{t("Viac", "More")}</span>
@@ -496,15 +503,15 @@ function AnalysisLayoutInner() {
               <button
                 onClick={handleSave}
                 aria-label={t("Uložiť aktuálnu analýzu", "Save current analysis")}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold ${
-                  isSaved ? "bg-emerald-600 text-white" : "bg-blue-600 text-white"
+                className={`ui-button flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold ${
+                  isSaved ? "bg-emerald-600 text-white" : "bg-blue-600 text-white hover:bg-blue-700"
                 }`}
               >
                 {isSaved ? <Check size={16} /> : <Save size={16} />}
                 <span>{isSaved ? t("Uložené", "Saved") : t("Uložiť", "Save")}</span>
               </button>
             )}
-            <button
+            {!isReadOnly && <button
               onClick={() => setIsInfoPanelOpen(!isInfoPanelOpen)}
               aria-label={t("Otvoriť kontextový panel", "Open context panel")}
               aria-expanded={isInfoPanelOpen}
@@ -512,12 +519,12 @@ function AnalysisLayoutInner() {
               className="p-2 text-slate-600 hover:bg-slate-100 rounded-md"
             >
               <PanelRight size={20} />
-            </button>
+            </button>}
           </div>
         </div>
       </header>
 
-      {currentAnalysis.demoScenario && (
+      {!isHistorical && currentAnalysis.demoScenario && (
         <div className="shrink-0 border-b border-blue-200 bg-blue-50 px-4 py-2 text-xs text-blue-900 md:px-8">
           {currentAnalysis.demoScenario === "avert-backend"
             ? t("Ukážka: PHP backend je navrhovaný scenár, nie existujúca implementácia. Kontroly a nastavenia treba overiť.", "Example: the PHP backend is a proposed scenario, not an existing implementation. Controls and settings require verification.")
@@ -551,20 +558,25 @@ function AnalysisLayoutInner() {
           </div>
         </div>
       )}
+      {isReadOnly && !isHistorical && (
+        <div role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 md:px-8">
+          {t("Finálna verzia je iba na čítanie. Pre úpravy vytvorte novú pracovnú verziu.", "The final version is read-only. Create a new working version to make changes.")}
+        </div>
+      )}
 
       {/* Content Grid */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
         {/* Workspace */}
         <section className="flex-1 p-3 sm:p-4 md:p-6 flex flex-col overflow-y-auto min-h-0 custom-scrollbar">
-          <nav aria-label={t("Pokrok analýzy", "Analysis progress")} className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5 shrink-0">
+          {!isReadOnly && <nav aria-label={t("Pokrok analýzy", "Analysis progress")} className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5 shrink-0">
             {progressSteps.map(step => (
               <Link
                 key={step.path}
                 to={`/analysis/${currentAnalysis.id}/${step.path}`}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-xs hover:border-blue-300 hover:bg-blue-50"
+                className="ui-panel ui-button px-3 py-2 text-xs hover:border-blue-300 hover:bg-blue-50"
               >
                 <span className="block font-bold text-slate-800">{step.label}</span>
-                <span className={`mt-1 block text-[10px] font-semibold ${
+                <span className={`mt-0.5 block text-[11px] font-semibold ${
                   step.state === "Complete" ? "text-emerald-700" :
                   step.state === "Needs review" ? "text-amber-700" :
                   step.state === "In progress" ? "text-blue-700" : "text-slate-500"
@@ -573,12 +585,17 @@ function AnalysisLayoutInner() {
                 </span>
               </Link>
             ))}
-          </nav>
+          </nav>}
           <div className="min-h-[32rem] flex-1">
-            <Outlet key={currentAnalysis.id} />
+            {isReadOnly
+              ? activeSnapshot
+                ? <HistoricalSnapshotView snapshot={activeSnapshot} />
+                : <p role="alert">{t("Uložený snapshot tejto finálnej verzie nie je dostupný.", "The saved snapshot for this final version is unavailable.")}</p>
+              : <Outlet key={`${currentAnalysis.id}:${currentWorkingVersion}`} />}
           </div>
         </section>
 
+        {!isReadOnly && <>
         {/* Right Info Panel Mobile Overlay */}
         {isInfoPanelOpen && (
           <div 
@@ -743,6 +760,7 @@ function AnalysisLayoutInner() {
             </div>
           </div>
         </section>
+        </>}
       </div>
 
       {/* Versioning Modals */}

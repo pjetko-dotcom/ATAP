@@ -70,7 +70,7 @@ test("single project export and new-ID restore preserve findings and statuses", 
   seedProjects();
   assert.equal(exportSingleProjectBackup("p1"), true);
   const json = await blobs[0].text();
-  assert.equal(JSON.parse(json).version, "1.1");
+  assert.equal(JSON.parse(json).version, "1.2");
   assert.deepEqual(JSON.parse(json).findings, findings);
   assert.equal(validateBackup(json), null);
   assert.equal(restoreBackup(json, "new_id").success, true);
@@ -86,7 +86,7 @@ test("full archive round-trips each project's findings and empty list on overwri
   assert.equal(exportAllProjectsBackup(), true);
   const json = await blobs[0].text();
   const archive = JSON.parse(json);
-  assert.equal(archive.backupFormatVersion, "1.1");
+  assert.equal(archive.backupFormatVersion, "1.2");
   assert.deepEqual(archive.projects.map((project: { findings: Finding[] }) => project.findings), [findings, []]);
   storage.setItem("atap_findings_p1", "[]");
   storage.setItem("atap_findings_p2", JSON.stringify(findings));
@@ -248,7 +248,7 @@ test("demo date correction does not overwrite an invalid project list", () => {
   }
 });
 
-test("categorization answers survive backup and restore, while older backups preserve existing answers", () => {
+test("categorization answers survive cloning and complete overwrite clears absent answers", () => {
   seedProjects();
   const answers = { "cat-1-data-type": "internal-pii" };
   storage.setItem("atap_project_categorization_p1", JSON.stringify(answers));
@@ -260,6 +260,134 @@ test("categorization answers survive backup and restore, while older backups pre
 
   delete backup.categorizationAnswers;
   assert.equal(restoreBackup(JSON.stringify(backup), "overwrite").success, true);
-  assert.deepEqual(JSON.parse(storage.getItem("atap_project_categorization_p1")!), answers);
+  assert.equal(storage.getItem("atap_project_categorization_p1"), null);
   assert.ok(validateBackup(JSON.stringify({ ...backup, categorizationAnswers: { x: 42 } })));
+});
+
+test("portable archive restores complete workspace, versions, settings and raw all target without unrelated data", async () => {
+  const project = { id: "p1", name: "One", currentVersion: "2.0", versions: [{ version: "1.0", workspace: { format: 1, values: { asvsReqs: '[{"id":"V1","assessmentModelVersion":2,"triageRuleIds":["q"],"triagePreviousStatus":"Partial"}]', asvsPhase: "deep", targetLevel: "all" }, metadata: { name: "One" } }, data: { asvsReqs: [{ id: "V1", assessmentModelVersion: 2, triageRuleIds: ["q"], triagePreviousStatus: "Partial" }], triageAnswers: { q: false }, targetLevel: "all", context: { purpose: "snapshot" }, threats: [{ id: "t" }], architecture: { components: [] }, logs: [{ id: "log" }] } }] };
+  storage.setItem("atap_analyses", JSON.stringify([project]));
+  const projectValues: Record<string, string> = {
+    asvs_v5: JSON.stringify([{ id: "V1", status: "N/A", notes: "kept", assessmentModelVersion: 2, triageRuleIds: ["q1", "q2"], triagePreviousStatus: "Partial" }]),
+    asvs: JSON.stringify([{ id: "legacy" }]),
+    logs_v5: JSON.stringify([{ id: "l", action: "done" }]),
+    triage_v5: JSON.stringify({ q1: false, q2: true }),
+    project_categorization: JSON.stringify({ q: "answer" }),
+    context: JSON.stringify({ businessPurpose: "context" }),
+    asvs_target_level: "all",
+    architecture: JSON.stringify({ components: [{ id: "c" }], flows: [], zones: [{ id: "z" }] }),
+    threats: JSON.stringify([{ id: "t" }]),
+    findings: JSON.stringify(findings),
+    active_req_v5: "V1",
+    asvs_view_v1: JSON.stringify({ activeChapterId: 1, searchQuery: "term" }),
+    analysis_panel_locked: "true",
+    asvs_phase: "targeted",
+  };
+  for (const [suffix, value] of Object.entries(projectValues)) storage.setItem(`atap_${suffix}_p1`, value);
+  storage.setItem("atap_ui_language", "en");
+  storage.setItem("atap_local_profile_name", "Alice");
+  storage.setItem("atap_sidebar_locked", "true");
+  storage.setItem("atap_threats_summary_expanded", "false");
+  storage.setItem("atap_workspace_schema", "1.1");
+  storage.setItem("atap_avert_demo_projects_installed_v1", "1");
+  storage.setItem("unrelated", "do not export");
+  storage.setItem("atap_unrelated", "also do not export");
+  assert.equal(exportAllProjectsBackup(), true);
+  const json = await blobs[0].text();
+  assert.equal(json.includes("do not export"), false);
+  storage.data.clear();
+  storage.setItem("unrelated", "destination");
+  storage.setItem("atap_unrelated", "destination");
+  assert.equal(restoreBackup(json, "new_id").success, true);
+  const imported = JSON.parse(storage.getItem("atap_analyses")!)[0];
+  assert.notEqual(imported.id, "p1");
+  assert.deepEqual(imported.versions, project.versions);
+  for (const [suffix, value] of Object.entries(projectValues)) {
+    assert.equal(storage.getItem(`atap_${suffix}_${imported.id}`), value, suffix);
+  }
+  assert.equal(storage.getItem("atap_ui_language"), "en");
+  assert.equal(storage.getItem("atap_local_profile_name"), "Alice");
+  assert.equal(storage.getItem("atap_sidebar_locked"), "true");
+  assert.equal(storage.getItem("atap_threats_summary_expanded"), "false");
+  assert.equal(storage.getItem("atap_workspace_schema"), "1.1");
+  assert.equal(storage.getItem("atap_avert_demo_projects_installed_v1"), "1");
+  assert.equal(storage.getItem("unrelated"), "destination");
+  assert.equal(storage.getItem("atap_unrelated"), "destination");
+});
+
+test("complete overwrite clears absent project data and restores settings transactionally", async () => {
+  seedProjects();
+  storage.setItem("atap_ui_language", "en");
+  assert.equal(exportAllProjectsBackup(), true);
+  const json = await blobs[0].text();
+  storage.setItem("atap_ui_language", "sk");
+  storage.setItem("atap_project_categorization_p1", '{"stale":"x"}');
+  storage.setItem("atap_asvs_target_level_p1", "3");
+  storage.setItem("atap_asvs_p1", '[{"id":"stale"}]');
+  storage.setItem("atap_asvs_phase_p1", "deep");
+  const before = [...storage.data].sort();
+  storage.failOnceForKey = "atap_analyses";
+  assert.equal(restoreBackup(json, "overwrite").success, false);
+  assert.deepEqual([...storage.data].sort(), before);
+  assert.equal(restoreBackup(json, "overwrite").success, true);
+  assert.equal(storage.getItem("atap_project_categorization_p1"), null);
+  assert.equal(storage.getItem("atap_asvs_target_level_p1"), null);
+  assert.equal(storage.getItem("atap_asvs_p1"), null);
+  assert.equal(storage.getItem("atap_asvs_phase_p1"), null);
+  assert.equal(storage.getItem("atap_ui_language"), "en");
+});
+
+test("all assessment phases round-trip as raw strings", () => {
+  seedProjects();
+  for (const phase of ["initial", "targeted", "deep"]) {
+    storage.setItem("atap_asvs_phase_p1", phase);
+    const backup = getProjectBackupObject("p1")!;
+    storage.setItem("atap_asvs_phase_p1", "initial");
+    assert.equal(restoreBackup(JSON.stringify(backup), "overwrite").success, true);
+    assert.equal(storage.getItem("atap_asvs_phase_p1"), phase);
+  }
+});
+
+test("rejects unsafe settings and workspace before any writes", async () => {
+  seedProjects();
+  assert.equal(exportAllProjectsBackup(), true);
+  const archive = JSON.parse(await blobs[0].text());
+  const before = [...storage.data];
+  for (const change of [
+    (value: any) => { value.settings.unrelated = "x"; },
+    (value: any) => { value.settings.atap_ui_language = "invalid"; },
+    (value: any) => { value.projects[0].workspace.activeReqId = {}; },
+    (value: any) => { value.projects[0].workspace.asvsPhase = "invalid"; },
+    (value: any) => { value.projects[0].workspace.viewPreferences = JSON.parse('{"__proto__":{}}'); },
+    (value: any) => { value.projects[0].project.versions = [{ workspace: { values: { context: '{"constructor":{}}' } } }]; },
+    (value: any) => { value.projects[0].project.versions = [{ workspace: { values: { context: "not-json" } } }]; },
+  ]) {
+    const invalid = structuredClone(archive);
+    change(invalid);
+    assert.ok(validateBackup(JSON.stringify(invalid)));
+    assert.equal(restoreBackup(JSON.stringify(invalid), "overwrite").success, false);
+    assert.deepEqual([...storage.data], before);
+  }
+});
+
+test("default project's implicit threats survive clone and all target stays readable", () => {
+  storage.setItem("atap_analyses", JSON.stringify([{ id: "1", name: "Default", versions: [] }]));
+  storage.setItem("atap_asvs_target_level_1", "all");
+  const backup = getProjectBackupObject("1")!;
+  assert.equal(backup.threats?.length, 4);
+  assert.equal(restoreBackup(JSON.stringify(backup), "new_id").success, true);
+  const id = JSON.parse(storage.getItem("atap_analyses")!)[0].id;
+  assert.equal(storage.getItem(`atap_asvs_target_level_${id}`), "all");
+  assert.equal(JSON.parse(storage.getItem(`atap_threats_${id}`)!).length, 4);
+});
+
+test("previously quoted all target is normalized, while corrupt stored JSON is not silently omitted", () => {
+  seedProjects();
+  storage.setItem("atap_asvs_target_level_p1", '"all"');
+  const backup = getProjectBackupObject("p1")!;
+  assert.equal(backup.targetLevel, "all");
+  assert.equal(restoreBackup(JSON.stringify(backup), "overwrite").success, true);
+  assert.equal(storage.getItem("atap_asvs_target_level_p1"), "all");
+  storage.setItem("atap_context_p1", "null");
+  assert.equal(getProjectBackupObject("p1"), null);
 });

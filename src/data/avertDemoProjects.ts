@@ -140,15 +140,16 @@ function buildRequirements(model: Model, threats: Threat[], scenario: Scenario):
   };
   const triageAnswers: Record<string, boolean> = {
     "triage-webrtc": false, "triage-jwt-tokens": false, "triage-oauth-oidc": false,
-    "triage-web-frontend": true, "triage-file-handling": true, "triage-client-storage": true,
     "triage-csv-formula-export": true,
-    ...(backend ? { "triage-backend-connections": true, "triage-stateless-sessions": true } : {}),
   };
-  const excluded = new Map<string, string>();
+  const excluded = new Map<string, { reason: string; ruleIds: string[] }>();
   for (const [id, reason] of Object.entries(exclusions)) {
     const question = asvsTriageQuestions.find(item => item.id === id)!;
     for (const reqId of getRequirementsForTriage(question)) {
-      excluded.set(reqId, `Vylúčené triážou: ${question.category}. ${reason}`);
+      excluded.set(reqId, {
+        reason: `Vylúčené triážou: ${question.category}. ${reason}`,
+        ruleIds: [...(excluded.get(reqId)?.ruleIds || []), id],
+      });
     }
   }
   const gaps: Record<string, [string, string]> = backend ? {
@@ -163,7 +164,8 @@ function buildRequirements(model: Model, threats: Threat[], scenario: Scenario):
     "V15.1.3": ["Chýba plán obmedzenia náročných operácií", "DEMO: Pre import a spracovanie rozsiahlych analýz treba zdokumentovať limity zdrojov a postup obnovy dostupnosti. Ručne vytvárané zálohy treba pravidelne skúšať obnoviť."],
   };
   const requirements: ASVSRequirement[] = asvsRequirements.map(req => {
-    const reason = excluded.get(req.id);
+    const exclusion = excluded.get(req.id);
+    const reason = exclusion?.reason;
     const gap = gaps[req.id];
     return {
       ...req,
@@ -174,7 +176,7 @@ function buildRequirements(model: Model, threats: Threat[], scenario: Scenario):
       ])].map(id => ({ id, color: TRACE_COLOR })),
       notes: reason ? `DEMO – rozsah: ${reason}` : gap ? gap[1] :
         `DEMO – neoverené (Pending), nie dôkaz splnenia: ${chapterNotes[req.chapterId]} ${backend ? "PHP a MariaDB sú navrhované, neexistencia dôkazu nie je výsledok auditu." : "Lokálny režim: ochranu zariadenia a záloh treba posúdiť samostatne."}`,
-      ...(reason ? { triageReason: reason } : {}),
+      ...(reason ? { triageReason: reason, triageRuleIds: exclusion!.ruleIds, triagePreviousStatus: "Pending" as const } : {}),
     };
   });
   const evaluated = requirements.filter((req): req is ASVSRequirement => req.status === "Missing");

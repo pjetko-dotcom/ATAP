@@ -16,6 +16,46 @@
   --color-blue-950: #001b32;
 }
 
+@layer components {
+  .ui-panel {
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    background: #fff;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.05);
+  }
+
+  .ui-button {
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .ui-button:disabled {
+    cursor: not-allowed;
+  }
+
+  .ui-nav-link {
+    transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .ui-nav-link[aria-current="page"] {
+    background-color: #1e3a52;
+    color: #fff;
+    box-shadow: inset 3px 0 #7fd0f1;
+  }
+}
+
+@media (hover: hover) {
+  .ui-button:not(:disabled):hover {
+    box-shadow: 0 2px 6px rgb(15 23 42 / 0.14);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-button:not(:disabled):active {
+    transform: translateY(1px);
+  }
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
@@ -65,7 +105,7 @@
 }
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid #007dae !important;
   outline-offset: 2px;
 }
 

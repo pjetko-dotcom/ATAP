@@ -60,26 +60,26 @@ export function NewAnalysis() {
 
   return (
     <div className="flex flex-col h-full bg-slate-50">
-      <header className="h-16 bg-white border-b border-slate-200 flex items-center px-8 shrink-0">
+      <header className="h-16 bg-white border-b border-slate-200 flex items-center px-4 sm:px-8 shrink-0">
         <Link to="/" className="text-slate-500 hover:text-slate-800 flex items-center gap-2 text-sm font-medium">
           <ArrowLeft size={16} />
           {t("Späť na prehľad", "Back to Dashboard")}
         </Link>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-8 flex justify-center items-start">
-        <div className="max-w-2xl w-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 flex justify-center items-start">
+        <div className="ui-panel max-w-2xl w-full overflow-hidden">
           {/* Header */}
-          <div className="p-8 border-b border-slate-100 bg-slate-50/50">
-            <div className="w-12 h-12 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center mb-4">
-              <Shield size={24} />
+          <div className="p-5 sm:p-6 border-b border-slate-100 bg-slate-50/50">
+            <div className="w-10 h-10 bg-blue-100 text-blue-700 rounded-lg flex items-center justify-center mb-3">
+              <Shield size={21} />
             </div>
             <h2 className="text-2xl font-bold text-slate-800 tracking-tight">{t("Vytvoriť novú analýzu", "Create New Analysis")}</h2>
             <p className="text-sm text-slate-500 mt-1">{t("Nastavte parametre modelu hrozieb a hodnotenia ASVS aplikácie.", "Configure the parameters for your application threat model and ASVS assessment.")}</p>
           </div>
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="p-8">
+          <form onSubmit={handleSubmit} className="p-5 sm:p-6">
             {step === 1 && (
               <div className="space-y-6">
                 <fieldset>
@@ -101,7 +101,7 @@ export function NewAnalysis() {
                             }));
                           }
                         }}
-                        className={`rounded-lg border p-3 text-left transition-colors ${selectedTemplate === template.id ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-slate-300"}`}
+                        className={`ui-button rounded-lg border p-3 text-left ${selectedTemplate === template.id ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"}`}
                       >
                         <span className="block text-sm font-bold text-slate-800">{template.title}</span>
                         <span className="mt-1 block text-xs text-slate-500">{template.description}</span>
@@ -208,7 +208,7 @@ export function NewAnalysis() {
                 <button 
                   type="button" 
                   onClick={() => setStep(1)}
-                  className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 border border-transparent hover:bg-slate-50 rounded"
+                  className="ui-button px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 rounded-lg"
                 >
                   {t("Späť", "Previous")}
                 </button>
@@ -216,7 +216,7 @@ export function NewAnalysis() {
               
               <button 
                 type="submit"
-                className="px-6 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-md shadow-sm shadow-blue-200 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 flex items-center gap-2 transition-colors"
+                className="ui-button px-5 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg shadow-sm hover:bg-blue-700 flex items-center gap-2"
               >
                 {step === 1 ? (
                   <>{t("Pokračovať", "Continue")} <ArrowRight size={16} /></>

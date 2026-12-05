@@ -458,14 +458,14 @@ export function Layout() {
       >
         <div className={`p-4 overflow-y-auto overflow-x-hidden flex-1 sidebar-scrollbar ${isExpanded ? "" : "sidebar-scrollbar-collapsed"}`}>
 
-          <div className="flex items-center justify-between mb-8 overflow-hidden">
+          <div className="flex items-center justify-between mb-6 overflow-hidden">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 bg-blue-600 rounded flex items-center justify-center font-bold text-white shrink-0">
                 <Shield size={20} />
               </div>
               <div className={`min-w-0 transition-opacity duration-300 ${isExpanded ? "opacity-100" : "opacity-0 w-0 overflow-hidden"}`}>
                 <h1 className="text-white font-bold text-lg tracking-tight uppercase whitespace-nowrap">AVERT <span className="text-blue-400 text-xs">V{appVersion}</span></h1>
-                <p className="max-w-52 text-[9px] leading-tight text-slate-400">
+                <p className="max-w-52 text-[11px] leading-tight text-slate-300">
                   Architecture · STRIDE · Risk · ASVS · Reports
                 </p>
               </div>
@@ -488,9 +488,9 @@ export function Layout() {
                 key={link.name}
                 to={link.path}
                 aria-current={location.pathname === link.path ? "page" : undefined}
-                className={`flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md ${
+                className={`ui-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg ${
                   location.pathname === link.path
-                    ? "bg-slate-800 text-white"
+                    ? "bg-blue-950 text-white"
                     : "hover:bg-slate-800 hover:text-white"
                 }`}
               >
@@ -507,9 +507,9 @@ export function Layout() {
                     key={link.name}
                     to={link.path}
                     aria-current={location.pathname.includes(link.path) ? "page" : undefined}
-                    className={`flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md ${
+                    className={`ui-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg ${
                       location.pathname.includes(link.path)
-                        ? "bg-slate-800 text-white text-blue-400"
+                        ? "bg-blue-950 text-white"
                         : "hover:bg-slate-800 hover:text-white"
                     }`}
                   >
@@ -524,9 +524,9 @@ export function Layout() {
                     key={link.name}
                     to={link.path}
                     aria-current={location.pathname.includes(link.path) ? "page" : undefined}
-                    className={`flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md ${
+                    className={`ui-nav-link flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg ${
                       location.pathname.includes(link.path)
-                        ? "bg-slate-800 text-white"
+                        ? "bg-blue-950 text-white"
                         : "hover:bg-slate-800 hover:text-white"
                     }`}
                   >
@@ -716,7 +716,7 @@ export function Layout() {
               </button>
               <button
                 type="submit"
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                className="ui-button rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
               >
                 {t("Uložiť", "Save")}
               </button>

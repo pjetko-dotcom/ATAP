@@ -23,6 +23,7 @@ import { getDiagramLayoutIssues, getFlowPathGeometry } from "./dfd";
 import { getContentSecurityPolicy } from "../../contentSecurityPolicy";
 import { getCurrentUserName, parseActivityLogs, setCurrentUserName } from "./activityLog";
 import { asvsChapters, asvsRequirements, asvsTriageQuestions } from "../data/asvsData";
+import { applyTriageAnswers, migrateAsvsRequirements, migrateStoredAsvsWorkspaces } from "./asvsTriage";
 import { englishTriageQuestions } from "../data/asvsTriageEnglish";
 import { guideChapterDescriptions, guideTopics } from "../data/userGuide";
 import { AnalysisVersionSnapshot } from "../types/versioning";
@@ -247,6 +248,110 @@ test("translated triage questions preserve scope and identifiers", () => {
     assert.notEqual(question.question, original.question);
     assert.notEqual(question.description, original.description);
   });
+});
+
+  test("new ASVS controls begin pending and unsafe absence-of-protection rules are not automatic", () => {
+    assert.ok(asvsRequirements.every(requirement => requirement.status === "Pending"));
+    for (const id of ["triage-key-vault", "triage-security-events", "triage-deserialization", "triage-concurrency", "triage-mfa", "triage-stateless-sessions"]) {
+      assert.equal(asvsTriageQuestions.some(question => question.id === id), false, id);
+    }
+  });
+
+  test("triage restores the prior assessment and evidence when a technology becomes relevant or unknown", () => {
+    const requirement = {
+      ...asvsRequirements.find(r => r.id === "V17.1.1")!,
+      status: "Implemented" as const,
+      notes: "Reviewed evidence",
+    };
+    const excluded = applyTriageAnswers([requirement], { "triage-webrtc": false });
+    assert.equal(excluded[0].status, "N/A");
+    assert.equal(excluded[0].notes, "Reviewed evidence");
+    assert.equal(excluded[0].triagePreviousStatus, "Implemented");
+    for (const answers of [{ "triage-webrtc": true }, {}]) {
+      const restored = applyTriageAnswers(excluded, answers);
+      assert.equal(restored[0].status, "Implemented");
+      assert.equal(restored[0].notes, "Reviewed evidence");
+      assert.equal(restored[0].triageReason, undefined);
+    }
+  });
+
+  test("overlapping exclusions survive until every applicable reason is removed", () => {
+    const requirement = asvsRequirements[0];
+    const questions = ["first", "second"].map(id => ({
+      id, category: id, question: id, description: id, targetScope: "custom" as const,
+      reqIds: [requirement.id], affectsLabel: "",
+    }));
+    const excluded = applyTriageAnswers([requirement], { first: false, second: false }, questions);
+    const oneLeft = applyTriageAnswers(excluded, { first: true, second: false }, questions);
+    assert.equal(oneLeft[0].status, "N/A");
+    assert.deepEqual(oneLeft[0].triageRuleIds, ["second"]);
+    assert.equal(applyTriageAnswers(oneLeft, {}, questions)[0].status, "Pending");
+    const manual = { ...requirement, status: "N/A" as const, notes: "Manual justification" };
+    assert.deepEqual(applyTriageAnswers([manual], { first: false }, questions), [manual]);
+  });
+
+  test("legacy automatic and unjustified N/A are reassessed without losing notes or manual decisions", () => {
+    const legacy = [
+      { ...asvsRequirements[0], assessmentModelVersion: undefined, status: "N/A" as const, notes: "Old evidence" },
+      { ...asvsRequirements[1], assessmentModelVersion: undefined, status: "N/A" as const, triageReason: "Vylúčené triážou: SIEM" },
+      { ...asvsRequirements[2], assessmentModelVersion: undefined, status: "N/A" as const, notes: "Odôvodnenie N/A: no input" },
+      { ...asvsRequirements[3], assessmentModelVersion: undefined, status: "Implemented" as const, notes: "Evidence" },
+    ];
+    const result = migrateAsvsRequirements(legacy);
+    assert.equal(result.migrated, true);
+    assert.equal(result.requirements[0].status, "Pending");
+    assert.equal(result.requirements[0].notes, "Old evidence");
+    assert.equal(result.requirements[1].status, "Pending");
+    assert.equal(result.requirements[1].triageReason, undefined);
+    assert.equal(result.requirements[2].status, "N/A");
+    assert.equal(result.requirements[3].status, "Implemented");
+    assert.equal(migrateAsvsRequirements(result.requirements).migrated, false);
+  });
+
+test("startup migrates legacy project exclusions atomically and leaves unrelated storage alone", () => {
+  const values = new Map<string, string>([
+    ["atap_analyses", JSON.stringify([{ id: "p" }])],
+    ["atap_asvs_v5_p", JSON.stringify([{ id: asvsRequirements[0].id, status: "N/A", notes: "" }])],
+    ["atap_triage_v5_p", JSON.stringify({ "triage-key-vault": false })],
+    ["unrelated", "unchanged"],
+  ]);
+  const store = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); },
+    removeItem: (key: string) => { values.delete(key); },
+    clear: () => values.clear(),
+    key: (index: number) => [...values.keys()][index] ?? null,
+    get length() { return values.size; },
+  };
+  assert.equal(migrateStoredAsvsWorkspaces(store), 1);
+  assert.equal(JSON.parse(values.get("atap_asvs_v5_p")!)[0].status, "Pending");
+  assert.equal(values.has("atap_triage_v5_p"), false);
+  assert.equal(values.get("unrelated"), "unchanged");
+  assert.equal(migrateStoredAsvsWorkspaces(store), 0);
+});
+
+test("failed startup migration restores the original requirements and triage answers", () => {
+  const original = JSON.stringify([{ id: asvsRequirements[0].id, status: "N/A", notes: "" }]);
+  const values = new Map([
+    ["atap_analyses", JSON.stringify([{ id: "p" }])],
+    ["atap_asvs_v5_p", original],
+    ["atap_triage_v5_p", '{"triage-key-vault":false}'],
+  ]);
+  let fail = true;
+  const store = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); },
+    removeItem: (key: string) => {
+      if (key === "atap_triage_v5_p" && fail) { fail = false; throw new Error("storage unavailable"); }
+      values.delete(key);
+    },
+    clear: () => values.clear(),
+    key: (index: number) => [...values.keys()][index] ?? null,
+    get length() { return values.size; },
+  };
+  assert.throws(() => migrateStoredAsvsWorkspaces(store), /storage unavailable/);
+  assert.equal(values.get("atap_asvs_v5_p"), original);
+  assert.equal(values.get("atap_triage_v5_p"), '{"triage-key-vault":false}');
 });
 
 test("exports localized report labels without changing chapter names or project text", async () => {

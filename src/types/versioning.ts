@@ -41,7 +41,11 @@ export interface VersionSnapshotData {
   architecture?: {
     components?: Array<{ id?: string; name?: string }>;
     flows?: Array<{ id?: string; from?: string; to?: string; protocol?: string }>;
+    zones?: Array<Record<string, unknown>>;
+    [key: string]: unknown;
   };
+  findings?: unknown[];
+  asvsPhase?: "initial" | "targeted" | "deep";
   logs?: Array<{
     id: string;
     action: string;
@@ -60,6 +64,18 @@ export interface AnalysisVersionSnapshot {
   asvsLevel: string;           // e.g. "2"
   metrics: VersionMetrics;
   data: VersionSnapshotData;
+  /** Present only on complete, restorable snapshots. Null means the key was absent. */
+  workspace?: {
+    format: 1;
+    values: Record<string, string | null>;
+    metadata: {
+      name: string;
+      businessOwners: string;
+      systemType: string;
+      asvsLevel: string;
+      demoScenario: "avert-backend" | "avert-local" | null;
+    };
+  };
 }
 
 export interface ASVSDiffItem {

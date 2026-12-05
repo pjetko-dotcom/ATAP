@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
-import { asvsRequirements, ASVSRequirement, asvsTriageQuestions, getRequirementsForTriage } from "../data/asvsData";
+import { asvsRequirements, ASVSRequirement, asvsTriageQuestions } from "../data/asvsData";
 import { getCurrentUserName } from "../utils/activityLog";
 import { safeGetItem, safeSetItem, writeJson } from "../utils/storage";
+import { applyTriageAnswers, migrateAsvsRequirements } from "../utils/asvsTriage";
+import { commitVersionWrites } from "../utils/versionWorkspace";
 
 export interface AuditLog {
   id: string;
@@ -25,23 +27,20 @@ export function useWorkspaceState(analysisId: string | undefined) {
       if (stored) {
         const parsed = JSON.parse(stored) as ASVSRequirement[];
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return asvsRequirements.map(newReq => {
-            const oldReq = parsed.find(r => r.id === newReq.id);
-            if (oldReq) {
-              return {
-                ...newReq,
-                status: oldReq.status || newReq.status,
-                notes: oldReq.notes || newReq.notes,
-                triageReason: oldReq.triageReason || newReq.triageReason,
-                traceability: (oldReq.traceability && oldReq.traceability.length > 0) ? oldReq.traceability : newReq.traceability,
-              };
-            }
-            return newReq;
-          });
+          const result = migrateAsvsRequirements(parsed);
+          if (result.migrated) {
+            // Legacy automatic exclusions used unsafe rules and must be reassessed.
+            commitVersionWrites(localStorage, new Map([
+              [asvsKey, JSON.stringify(result.requirements)],
+              [triageKey, null],
+            ]));
+          }
+          return result.requirements;
         }
       }
     } catch (e) {
       console.error("Error loading stored ASVS reqs", e);
+      throw e;
     }
     return asvsRequirements;
   };
@@ -117,7 +116,7 @@ export function useWorkspaceState(analysisId: string | undefined) {
     const storedTriage = localStorage.getItem(triageKey);
     if (storedTriage) {
       try { setTriageAnswers(JSON.parse(storedTriage)); } catch (e) {}
-    }
+    } else setTriageAnswers({});
     setActiveReqId(localStorage.getItem(activeKey));
   }, [analysisId]);
 
@@ -205,7 +204,7 @@ export function useWorkspaceState(analysisId: string | undefined) {
   };
 
   const updateRequirementStatus = (reqId: string, status: string) => {
-    const updated = reqs.map(r => r.id === reqId ? { ...r, status: status as any } : r);
+    const updated = reqs.map(r => r.id === reqId && !r.triageRuleIds?.length ? { ...r, status: status as ASVSRequirement["status"] } : r);
     saveReqs(updated);
     addLog(`Changed requirement ${reqId} status to ${status}`);
   };
@@ -214,11 +213,10 @@ export function useWorkspaceState(analysisId: string | undefined) {
     if (reqIds.length === 0) return;
     const idSet = new Set(reqIds);
     const updated = reqs.map(r => {
-      if (idSet.has(r.id)) {
+      if (idSet.has(r.id) && !r.triageRuleIds?.length) {
         return {
           ...r,
-          status: status as any,
-          triageReason: status === "N/A" && reason ? reason : r.triageReason,
+          status: status as ASVSRequirement["status"],
           notes: reason && status === "N/A" ? (r.notes ? `${r.notes}\nOdôvodnenie N/A: ${reason}` : `Odôvodnenie N/A: ${reason}`) : r.notes
         };
       }
@@ -312,44 +310,14 @@ export function useWorkspaceState(analysisId: string | undefined) {
    */
   const setTriageAnswer = (questionId: string, isRelevant: boolean) => {
     const question = asvsTriageQuestions.find(q => q.id === questionId);
-    if (!question) return;
+    if (!question) {
+      console.error(`Unknown ASVS triage question: ${questionId}`);
+      return;
+    }
 
     const newAnswers = { ...triageAnswers, [questionId]: isRelevant };
-    setTriageAnswers(newAnswers);
-    persistItem(triageKey, JSON.stringify(newAnswers));
-
-    const affectedIds = new Set(getRequirementsForTriage(question, reqs));
-
-    if (!isRelevant) {
-      // Mark as N/A (Not Applicable / Nepotrebné)
-      const updated = reqs.map(r => {
-        if (affectedIds.has(r.id)) {
-          return {
-            ...r,
-            status: "N/A" as const,
-            triageReason: `Vylúčené triážou: ${question.category} (Odpoveď: Nie je relevantné)`,
-            notes: r.notes ? r.notes : `Označené ako nepotrebné na základe triage otázky: "${question.question}"`
-          };
-        }
-        return r;
-      });
-      saveReqs(updated);
-      addLog(`Triáž: Kontroly pre oblasť "${question.category}" (${affectedIds.size} požiadaviek) označené ako nepotrebné (N/A)`);
-    } else {
-      // If it was previously excluded by this triage question, restore back into evaluation
-      const updated = reqs.map(r => {
-        if (affectedIds.has(r.id) && r.triageReason && r.triageReason.includes(question.category)) {
-          return {
-            ...r,
-            status: "Missing" as const,
-            triageReason: undefined
-          };
-        }
-        return r;
-      });
-      saveReqs(updated);
-      addLog(`Triáž: Oblasť "${question.category}" potvrdená ako relevantná pre aplikáciu`);
-    }
+    if (!commitTriage(newAnswers)) return;
+    addLog(`Triáž: ${question.id} = ${isRelevant ? "áno" : "nie"}`);
   };
 
   /**
@@ -357,26 +325,33 @@ export function useWorkspaceState(analysisId: string | undefined) {
    */
   const resetTriageAnswer = (questionId: string) => {
     const question = asvsTriageQuestions.find(q => q.id === questionId);
+    if (!question) {
+      console.error(`Unknown ASVS triage question: ${questionId}`);
+      return;
+    }
     const newAnswers = { ...triageAnswers };
     delete newAnswers[questionId];
-    setTriageAnswers(newAnswers);
-    persistItem(triageKey, JSON.stringify(newAnswers));
+    if (!commitTriage(newAnswers)) return;
+    addLog(`Triáž: Resetovaná odpoveď pre "${question.category}"`);
+  };
 
-    if (question) {
-      const affectedIds = new Set(getRequirementsForTriage(question, reqs));
-      const updated = reqs.map(r => {
-        if (affectedIds.has(r.id) && r.triageReason && r.triageReason.includes(question.category)) {
-          return {
-            ...r,
-            status: "Missing" as const,
-            triageReason: undefined
-          };
-        }
-        return r;
-      });
-      saveReqs(updated);
-      addLog(`Triáž: Resetovaná odpoveď pre "${question.category}"`);
+  const commitTriage = (newAnswers: Record<string, boolean>): boolean => {
+    const updated = applyTriageAnswers(reqs, newAnswers);
+    try {
+      commitVersionWrites(localStorage, new Map([
+        [triageKey, JSON.stringify(newAnswers)],
+        [asvsKey, JSON.stringify(updated)],
+      ]));
+    } catch (error) {
+      console.error("Failed to save ASVS triage", error);
+      setHasStorageError(true);
+      return false;
     }
+    setTriageAnswers(newAnswers);
+    setReqs(updated);
+    setHasStorageError(false);
+    notifyWorkspaceUpdate();
+    return true;
   };
 
   return {

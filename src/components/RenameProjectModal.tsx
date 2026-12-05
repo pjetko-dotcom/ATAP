@@ -148,7 +148,7 @@ export function RenameProjectModal({
             <button
               type="submit"
               disabled={!name.trim() || name.trim() === currentName}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:hover:bg-blue-600 rounded-lg shadow-sm transition-all cursor-pointer"
+              className="ui-button flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:hover:bg-blue-600 rounded-lg shadow-sm"
             >
               <Check size={14} />
               <span>{t("Uložiť názov", "Save name")}</span>

@@ -51,6 +51,7 @@ import { exportASVSToExcel, exportASVSToCSV } from "../utils/exportToExcel";
 import { GitBranch, Scale, Lock as LockIcon } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import { getTraceComponents, type TraceComponent } from "../utils/architectureTraceability";
+import { formatTriageReason } from "../utils/asvsTriage";
 
 const TRACE_COLOR = "bg-blue-50 text-blue-700 border border-blue-200";
 
@@ -125,6 +126,18 @@ export function ASVSWorkspace() {
   const requestedChapter = requestedChapterValue && /^\d+$/.test(requestedChapterValue)
     ? Number(requestedChapterValue)
     : null;
+  type AssessmentPhase = "initial" | "targeted" | "deep";
+  const phaseKey = `atap_asvs_phase_${analysisId || "default"}`;
+  const readPhase = (): AssessmentPhase => {
+    try {
+      const stored = localStorage.getItem(phaseKey);
+      return stored === "targeted" || stored === "deep" ? stored : "initial";
+    } catch (error) {
+      console.error("Failed to read ASVS assessment phase", error);
+      return "initial";
+    }
+  };
+  const [phase, setPhase] = useState<AssessmentPhase>(readPhase);
   const {
     reqs,
     targetLevel,
@@ -211,6 +224,7 @@ export function ASVSWorkspace() {
   useDialogFocus(isBulkNaModalOpen, bulkNaDialogRef, () => setIsBulkNaModalOpen(false));
 
   useEffect(() => {
+    setPhase(readPhase());
     const preferences = readASVSViewPreferences(analysisId);
     setActiveChapterId(preferences.activeChapterId);
     setActiveSectionId(preferences.activeSectionId);
@@ -290,16 +304,23 @@ export function ASVSWorkspace() {
     setActiveSectionId("all");
     setSearchQuery("");
     setStatusFilter("all");
-    setTargetLevel("all");
     saveViewPreferences({ activeSectionId: "all", searchQuery: "", statusFilter: "all" });
+    setPhase("deep");
+    try { localStorage.setItem(phaseKey, "deep"); } catch (error) {
+      console.error("Failed to save ASVS assessment phase", error);
+      setViewPreferenceError(true);
+    }
   };
 
+  const viewLevel = phase === "initial" ? 1 : phase === "deep" ? "all" : targetLevel;
   const matchesTargetLevel = (req: ASVSRequirement) =>
-    targetLevel === "all" || req.level <= targetLevel;
+    viewLevel === "all" || req.level <= viewLevel;
+  const matchesPhaseVisibility = (req: ASVSRequirement) =>
+    phase === "deep" || statusFilter === "N/A" || statusFilter === "triaged" || req.status !== "N/A";
 
   const activeSectionHigherLevel = activeSectionId === "all" ? undefined : getFirstHigherAsvsLevel(
     effectiveReqs.filter(req => req.sectionId === activeSectionId),
-    targetLevel
+    viewLevel
   );
 
   // Dynamic Filtering based on selected chapter, section, search, level, and status
@@ -325,7 +346,7 @@ export function ASVSWorkspace() {
       matchesStatus = req.status === statusFilter;
     }
     
-    return matchesChapter && matchesSection && matchesSearch && matchesLevel && matchesStatus;
+    return matchesChapter && matchesSection && matchesSearch && matchesLevel && matchesPhaseVisibility(req) && matchesStatus;
   });
   const requirementsBeforeStatusFilter = effectiveReqs.filter(req => {
     const matchesChapter = req.chapterId === activeChapterId;
@@ -336,12 +357,12 @@ export function ASVSWorkspace() {
       (req.sectionName && req.sectionName.toLowerCase().includes(searchQuery.toLowerCase())) ||
       req.description.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesLevel = matchesTargetLevel(req);
-    return matchesChapter && matchesSection && matchesSearch && matchesLevel;
+    return matchesChapter && matchesSection && matchesSearch && matchesLevel && matchesPhaseVisibility(req);
   });
   const hasActiveViewFilters = activeSectionId !== "all" ||
     !!searchQuery.trim() ||
     statusFilter !== "all" ||
-    targetLevel !== "all";
+    viewLevel !== "all";
   const selectedVisibleCount = filteredRequirements.filter(req => selectedIds.has(req.id)).length;
   const selectedOutsideFiltersCount = selectedIds.size - selectedVisibleCount;
   const bulkNaOutsideFiltersCount = bulkNaTargetIds.filter(
@@ -436,16 +457,21 @@ export function ASVSWorkspace() {
 
   const handleBulkStatusDirect = (status: string, reason?: string) => {
     if (selectedIds.size === 0) return;
-    const selectedArray: string[] = Array.from(selectedIds);
+    const selectedArray = reqs.filter(r => selectedIds.has(r.id) && !r.triageRuleIds?.length).map(r => r.id);
+    const skipped = selectedIds.size - selectedArray.length;
     batchUpdateRequirementStatus(selectedArray, status, reason);
     setSelectedIds(new Set());
-    setExportNotice(t(`Hromadne nastavený stav "${status}" pre ${selectedArray.length} požiadaviek.`, `Set status "${status}" for ${selectedArray.length} requirements.`));
+    setExportNotice(t(`Zmenených: ${selectedArray.length}; vylúčených triážou a preskočených: ${skipped}.`, `Changed: ${selectedArray.length}; excluded by triage and skipped: ${skipped}.`));
     setTimeout(() => setExportNotice(null), 3500);
   };
 
   const openBulkNaModal = (targetIds: string[]) => {
-    if (targetIds.length === 0) return;
-    setBulkNaTargetIds(targetIds);
+    const eligible = targetIds.filter(id => !reqs.find(r => r.id === id)?.triageRuleIds?.length);
+    if (eligible.length !== targetIds.length) {
+      setExportNotice(t(`Preskočených ${targetIds.length - eligible.length} kontrol vylúčených triážou.`, `Skipped ${targetIds.length - eligible.length} controls excluded by triage.`));
+    }
+    if (eligible.length === 0) return;
+    setBulkNaTargetIds(eligible);
     setBulkNaReason("");
     setBulkNaReasonError(null);
     setIsBulkNaModalOpen(true);
@@ -510,7 +536,7 @@ export function ASVSWorkspace() {
   };
 
   const handleBatchMarkVisible = (status: "Implemented" | "N/A") => {
-    const ids = filteredRequirements.map(r => r.id);
+    const ids = filteredRequirements.filter(r => !r.triageRuleIds?.length).map(r => r.id);
     if (ids.length === 0) return;
     if (status === "N/A") {
       openBulkNaModal(ids);
@@ -563,7 +589,7 @@ export function ASVSWorkspace() {
   };
 
   return (
-    <div className="flex h-full gap-4 relative min-h-0">
+    <div className="relative flex h-full min-h-0 gap-4 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-blue-700 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-blue-700 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-offset-2 [&_select:focus-visible]:outline-blue-700 [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-offset-2 [&_textarea:focus-visible]:outline-blue-700">
       {/* Triage & Scoping Modal */}
       <ASVSTriageModal 
         isOpen={isTriageModalOpen}
@@ -571,6 +597,7 @@ export function ASVSWorkspace() {
         triageAnswers={triageAnswers}
         onSetAnswer={setTriageAnswer}
         onResetAnswer={resetTriageAnswer}
+        hasStorageError={hasStorageError}
         reqs={reqs}
         currentLevel={targetLevel.toString()}
         onApplyLevel={(lvl) => setTargetLevel(parseInt(lvl, 10))}
@@ -615,6 +642,7 @@ export function ASVSWorkspace() {
             onClick={() => setIsChaptersOpen(false)} 
             className="xl:hidden p-1 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100 cursor-pointer"
             title={t("Zavrieť kapitoly", "Close chapters")}
+            aria-label={t("Zavrieť kapitoly", "Close chapters")}
           >
             <X size={16} />
           </button>
@@ -766,12 +794,12 @@ export function ASVSWorkspace() {
 
         
         {/* Global Workspace Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 bg-white p-3 rounded-lg border border-slate-200 shadow-xs">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-xs">
           <div className="flex items-center gap-2 flex-wrap">
             {/* Project Categorization Button */}
             <button
               onClick={() => setIsCategorizationModalOpen(true)}
-              className="px-3 py-1.5 flex items-center gap-1.5 text-xs bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-md font-semibold transition-colors cursor-pointer shadow-xs"
+              className="ui-button px-3 py-1.5 flex items-center gap-1.5 text-xs bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-md font-semibold transition-colors cursor-pointer shadow-xs"
               title={t("Kategorizácia projektu pre určenie ASVS Levelu (L1-L3)", "Categorize the project to determine its ASVS level (L1-L3)")}
             >
               <SlidersHorizontal size={14} className="text-blue-600" />
@@ -780,7 +808,7 @@ export function ASVSWorkspace() {
             
             {/* Target Level Selector */}
             <div className="flex items-center gap-1.5 border-l border-slate-200 pl-2">
-              <span className="text-[10px] font-bold text-slate-400 uppercase">ASVS Level:</span>
+              <span className="text-xs font-semibold text-slate-600">ASVS Level:</span>
               <select 
                 id="workspace-asvs-level-select"
                 aria-label={t("Filtrovať podľa cieľovej úrovne ASVS", "Filter by target ASVS level")}
@@ -812,8 +840,9 @@ export function ASVSWorkspace() {
                   setSaveResult(succeeded ? "success" : "error");
                   if (succeeded) setTimeout(() => setSaveResult(null), 3000);
                 }}
+                disabled={isReadOnly}
                 aria-label={t("Uložiť aktuálny stav analýzy", "Save current analysis state")}
-                className={`px-3 py-1.5 flex items-center gap-1.5 text-xs font-semibold rounded-md transition-all shadow-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+                className={`ui-button px-3 py-1.5 flex items-center gap-1.5 text-xs font-semibold rounded-md transition-colors shadow-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                   saveResult === "success"
                     ? "bg-emerald-600 text-white"
                     : "bg-white hover:bg-slate-100 text-slate-700 border border-slate-300"
@@ -831,7 +860,7 @@ export function ASVSWorkspace() {
                   const baseV = versionCtx.allVersions?.length > 0 ? versionCtx.allVersions[0].version : "1.0";
                   versionCtx.openDiffWithVersions(baseV, versionCtx.currentWorkingVersion);
                 }}
-                className="px-2.5 py-1.5 flex items-center gap-1 text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-md transition-all shadow-xs cursor-pointer"
+                className="ui-button px-2.5 py-1.5 flex items-center gap-1 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-md transition-colors shadow-xs cursor-pointer"
                 title={t("Porovnať rozdiely medzi verziami (Diff)", "Compare versions")}
               >
                 <Scale size={13} className="text-blue-600" />
@@ -845,7 +874,7 @@ export function ASVSWorkspace() {
                 setTriageModalInitialTab("chapters");
                 setIsTriageModalOpen(true);
               }}
-              className="px-3 py-1.5 flex items-center gap-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-md font-bold transition-colors cursor-pointer shadow-xs ml-1"
+              className="ui-button px-3 py-1.5 flex items-center gap-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-md font-semibold transition-colors cursor-pointer shadow-xs ml-1 disabled:opacity-50"
               title={t("Otvoriť sprievodcu scopingom a technologickou triážou (V1-V17)", "Open the scope and technology triage wizard (V1-V17)")}
             >
               <Target size={14} />
@@ -860,7 +889,7 @@ export function ASVSWorkspace() {
 
           <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
             {/* Search */}
-            <div className="relative flex-1 sm:w-64">
+            <div className="relative flex-1 sm:w-44">
               <Search size={14} className="absolute left-3 top-2 text-slate-400 pointer-events-none" />
               <input 
                 ref={asvsSearchInputRef}
@@ -888,11 +917,12 @@ export function ASVSWorkspace() {
               <button 
                 onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
                 disabled={isExportingExcel}
-                className="px-3 py-1.5 flex items-center gap-1.5 text-xs bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors cursor-pointer disabled:opacity-50 shadow-xs whitespace-nowrap"
+                aria-expanded={isExportMenuOpen}
+                className="ui-button px-3 py-1.5 flex items-center gap-1.5 text-xs font-semibold bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors cursor-pointer disabled:opacity-50 shadow-xs whitespace-nowrap"
               >
                 {isExportingExcel ? (
                   <>
-                    <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                    <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full motion-safe:animate-spin"></span>
                     <span>{t("Generujem...", "Generating...")}</span>
                   </>
                 ) : (
@@ -940,7 +970,7 @@ export function ASVSWorkspace() {
               )}
             </div>
           </div>
-          <div className="w-full flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-500" aria-live="polite">
+          <div className="w-full flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600" aria-live="polite">
             {!isReadOnly && (
               <span role={hasStorageError || saveResult === "error" ? "alert" : "status"}>
                 {hasStorageError || saveResult === "error"
@@ -955,13 +985,13 @@ export function ASVSWorkspace() {
             )}
             <span>
               {t("Zobrazených", "Showing")} {filteredRequirements.length} {t("z", "of")} {requirementsBeforeStatusFilter.length} {t("požiadaviek", "requirements")}
-              {targetLevel !== "all" ? ` (${t("úroveň", "level")} L${targetLevel})` : ""}
+              {viewLevel !== "all" ? ` (${t("zobrazenie", "view")} L${viewLevel})` : ""}
             </span>
             {activeSectionHigherLevel !== undefined && (
               <span className="text-blue-700">
                 {t(
-                  `Na zvolenej úrovni nie sú v tejto sekcii požiadavky. Ďalšie sú od L${activeSectionHigherLevel}; zobrazíte ich prepnutím úrovne ASVS. Ostatné filtre môžu výber ďalej obmedziť.`,
-                  `There are no requirements in this section at the selected level. Others are available from L${activeSectionHigherLevel}; change the ASVS level to show them. Other filters may further limit the results.`
+                  `V aktuálnom zobrazení nie sú v tejto sekcii požiadavky. Ďalšie sú od L${activeSectionHigherLevel}; zobrazíte ich zmenou fázy alebo cieľovej úrovne. Ostatné filtre môžu výber ďalej obmedziť.`,
+                  `There are no requirements in this section in the current view. Others are available from L${activeSectionHigherLevel}; change the phase or target level to show them. Other filters may further limit the results.`
                 )}
               </span>
             )}
@@ -977,29 +1007,68 @@ export function ASVSWorkspace() {
           </div>
         </div>
 {/* Dynamic Progress Stats */}
-        <div id="asvs-summary" className={isSummaryOpen ? "grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4" : "hidden"}>
-          <div className="bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs">
-            <p className="text-[11px] text-slate-500 uppercase font-bold mb-0.5">{t("Pokrytie požiadaviek", "Requirement coverage")}</p>
-            <p className="text-2xl font-bold text-slate-800">{coverage}%</p>
-            <div className="w-full bg-slate-100 h-1.5 mt-2 rounded-full">
-              <div className="bg-blue-600 h-1.5 rounded-full transition-all duration-300" style={{ width: `${coverage}%` }}></div>
+        <fieldset className="mb-3 rounded-lg border border-slate-200 bg-white px-3 pb-2">
+          <legend className="px-1 text-sm font-semibold text-slate-800">{t("Fáza hodnotenia", "Assessment phase")}</legend>
+          <div className="flex flex-wrap gap-2 text-xs">
+            {([
+              ["initial", t("1. Úvodná – triáž a L1", "1. Initial – triage and L1")],
+              ["targeted", t("2. Cielená – zvolená úroveň", "2. Targeted – selected level")],
+              ["deep", t("3. Detailná – všetky L1–L3", "3. Deep – all L1–L3")],
+            ] as const).map(([value, label]) => (
+              <label key={value} className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 font-semibold ${phase === value ? "border-blue-300 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
+                <input
+                  type="radio"
+                  name="assessment-phase"
+                  value={value}
+                  checked={phase === value}
+                  className="accent-blue-700"
+                  onChange={() => {
+                    setPhase(value);
+                    try {
+                      localStorage.setItem(phaseKey, value);
+                      setViewPreferenceError(false);
+                    } catch (error) {
+                      console.error("Failed to save ASVS assessment phase", error);
+                      setViewPreferenceError(true);
+                    }
+                  }}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-slate-600">
+            {t("Fáza mení iba zobrazenie, nie cieľovú úroveň ani výsledky. Vo fázach 1 a 2 sú N/A skryté; zobrazíte ich filtrom N/A. L1 nie je OWASP Top 10. Export používa cieľovú úroveň.", "The phase changes only the view, not the target level or results. N/A controls are hidden in phases 1 and 2; use the N/A filter to show them. L1 is not OWASP Top 10. Exports use the target level.")}
+          </p>
+        </fieldset>
+        <div id="asvs-summary" className={isSummaryOpen ? "mb-3 grid grid-cols-2 gap-3 lg:grid-cols-5" : "hidden"}>
+          <div className="ui-panel p-2.5">
+            <p className="text-[11px] text-slate-500 uppercase font-bold mb-0.5">{t("Výsledok hodnotených", "Evaluated result")}</p>
+            <p className="text-xl font-bold text-slate-800">{coverage}%</p>
+            <div className="w-full bg-slate-100 h-1.5 mt-1 rounded-full">
+              <div className="bg-blue-600 h-1.5 rounded-full motion-safe:transition-all motion-safe:duration-300" style={{ width: `${coverage}%` }}></div>
             </div>
-            <p className="text-[10px] text-slate-400 mt-1">{implementedCount} {t("z", "of")} {totalRelevant} {t("relevantných", "relevant")}</p>
+            <p className="mt-1 text-[11px] leading-tight text-slate-600">{implementedCount} {t("z", "of")} {totalRelevant} {t("relevantných", "relevant")} · {t("Vážený výsledok; čakajúce a N/A sa nezapočítavajú.", "Weighted result; pending and N/A are excluded.")}</p>
+          </div>
+          <div className="ui-panel p-2.5">
+            <p className="text-[11px] text-slate-500 uppercase font-bold mb-0.5">{t("Čaká na posúdenie", "Pending assessment")}</p>
+            <p className="text-xl font-bold text-blue-700">{scopedRequirements.filter(r => r.status === "Pending").length}</p>
+            <p className="text-[11px] text-slate-600 mt-1">{t("Nie je dôkazom splnenia.", "Not evidence of compliance.")}</p>
           </div>
           
-          <div className="bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs">
+          <div className="ui-panel p-2.5">
             <p className="text-[11px] text-slate-500 uppercase font-bold mb-0.5">{t("Otvorené zistenia (Gaps)", "Open findings (Gaps)")}</p>
-            <p className="text-2xl font-bold text-red-600">{findingsCount}</p>
-            <p className="text-[10px] text-slate-400 mt-1 uppercase">Partial {t("alebo", "or")} Missing</p>
+            <p className="text-xl font-bold text-red-700">{findingsCount}</p>
+            <p className="text-[11px] text-slate-600 mt-1">Partial {t("alebo", "or")} Missing</p>
           </div>
 
-          <div className="bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs">
+          <div className="ui-panel p-2.5">
             <p className="text-[11px] text-slate-500 uppercase font-bold mb-0.5">{t("Splnené (Mitigated)", "Implemented (Mitigated)")}</p>
-            <p className="text-2xl font-bold text-green-600">{implementedCount}</p>
-            <p className="text-[10px] text-slate-400 mt-1 uppercase tracking-tight">{t("Overené bezpečnostné kontroly", "Verified security controls")}</p>
+            <p className="text-xl font-bold text-green-700">{implementedCount}</p>
+            <p className="text-[11px] text-slate-600 mt-1">{t("Overené bezpečnostné kontroly", "Verified security controls")}</p>
           </div>
 
-          <div className="bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs">
+          <div className="ui-panel p-2.5">
             <div className="flex items-center justify-between">
               <p className="text-[11px] text-slate-500 uppercase font-bold mb-0.5">{t("Nepotrebné (N/A)", "Not applicable (N/A)")}</p>
               {triagedExcludedCount > 0 && (
@@ -1008,14 +1077,14 @@ export function ASVSWorkspace() {
                 </span>
               )}
             </div>
-            <p className="text-2xl font-bold text-slate-500">{notRelevantCount}</p>
-            <p className="text-[10px] text-slate-400 mt-1 uppercase">{t("Označené ako N/A / Scoped Out", "Marked N/A / Scoped Out")}</p>
+            <p className="text-xl font-bold text-slate-700">{notRelevantCount}</p>
+            <p className="text-[11px] text-slate-600 mt-1">{t("Označené ako N/A / Scoped Out", "Marked N/A / Scoped Out")}</p>
           </div>
         </div>
 
         {/* Contextual Chapter Triage Banners */}
-        {currentChapterTriageQuestions.length > 0 && (
-          <section className="mb-4 rounded-lg border border-slate-200 bg-white shadow-xs">
+        {!isReadOnly && currentChapterTriageQuestions.length > 0 && (
+          <section className="mb-3 rounded-lg border border-slate-200 bg-white shadow-xs">
             <button
               type="button"
               onClick={() => setIsChapterTriageOpen(open => !open)}
@@ -1128,7 +1197,13 @@ export function ASVSWorkspace() {
                           <span>{t("Relevantné", "Relevant")}</span>
                         </button>
                         <button
-                          onClick={() => setTriageAnswer(triageQ.id, false)}
+                          onClick={() => {
+                            const ids = getRequirementsForTriage(triageQ, reqs);
+                            if (window.confirm(t(
+                              `Potvrdzujete, že technológia v celom rozsahu nie je použitá? N/A: ${ids.join(", ")}. Ak neviete, nepotvrdzujte.`,
+                              `Confirm the technology is absent throughout the assessment boundary? N/A: ${ids.join(", ")}. If unsure, do not confirm.`,
+                            ))) setTriageAnswer(triageQ.id, false);
+                          }}
                           className="px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-700 border border-slate-200 hover:border-red-300 hover:text-red-700 hover:bg-red-50/50 transition-colors cursor-pointer flex items-center gap-1"
                           title={t("Označiť celú oblasť ako nepotrebnú (N/A)", "Mark the entire area not applicable (N/A)")}
                         >
@@ -1149,10 +1224,10 @@ export function ASVSWorkspace() {
         <div className="flex-1 bg-white rounded-lg border border-slate-200 shadow-xs flex flex-col overflow-hidden min-h-0">
           
           {/* Table Actions Toolbar */}
-          <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 flex-wrap gap-3">
-            <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-3">
+            <div className="flex items-center gap-x-4 gap-y-2 flex-wrap">
               <div className="flex items-center gap-1.5">
-                <span className="font-bold text-slate-800 text-sm">V{activeChapter?.id}: {activeChapter?.name}</span>
+                <h3 className="font-semibold text-slate-900 text-sm">V{activeChapter?.id}: {activeChapter?.name}</h3>
                 {activeSectionId !== "all" && (
                   <span className="text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 font-medium">
                     {t("Sekcia", "Section")} {activeSectionId}
@@ -1161,13 +1236,14 @@ export function ASVSWorkspace() {
               </div>
               
               {/* Quick Status Filters */}
-              <div role="group" aria-label={t("Filtrovať požiadavky podľa stavu", "Filter requirements by status")} className="flex items-center bg-slate-200/60 p-0.5 rounded-lg text-[11px] font-medium flex-wrap gap-0.5">
+              <div role="group" aria-label={t("Filtrovať požiadavky podľa stavu", "Filter requirements by status")} className="flex items-center bg-slate-200/60 p-0.5 rounded-lg text-xs font-medium flex-wrap gap-0.5">
+                <span aria-hidden="true" className="px-2 font-semibold text-slate-700">{t("Stav:", "Status:")}</span>
                 <button
                   onClick={() => handleStatusFilterChange("all")}
                   aria-pressed={statusFilter === "all"}
                   className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${statusFilter === "all" ? "bg-white text-slate-800 shadow-xs font-bold" : "text-slate-600 hover:text-slate-900"}`}
                 >
-                  {t("Všetky", "All")}
+                  {phase === "deep" ? t("Všetky", "All") : t("Relevantné", "In scope")}
                 </button>
                 <button
                   onClick={() => handleStatusFilterChange("pending")}
@@ -1219,7 +1295,7 @@ export function ASVSWorkspace() {
               <div className="hidden xl:flex items-center gap-1.5 border-l border-slate-200 pl-3">
                 <button
                   onClick={() => handleBatchMarkVisible("Implemented")}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-green-50 text-green-700 hover:bg-green-100 rounded border border-green-200 transition-colors cursor-pointer"
+                  className="ui-button inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-green-50 text-green-700 hover:bg-green-100 rounded border border-green-200 transition-colors cursor-pointer"
                   title={t("Označiť všetky zobrazené požiadavky ako Implemented", "Mark all visible requirements Implemented")}
                 >
                   <ShieldCheck size={13} />
@@ -1227,14 +1303,14 @@ export function ASVSWorkspace() {
                 </button>
                 <button
                   onClick={() => handleBatchMarkVisible("N/A")}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 rounded border border-slate-200 transition-colors cursor-pointer"
+                  className="ui-button inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 rounded border border-slate-200 transition-colors cursor-pointer"
                   title={t("Označiť všetky zobrazené požiadavky ako N/A", "Mark all visible requirements N/A")}
                 >
                   <span>{t("Nastaviť N/A", "Set N/A")}</span>
                 </button>
                 <button
                   onClick={handleSelectAllInChapter}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200 transition-colors cursor-pointer"
+                  className="ui-button inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200 transition-colors cursor-pointer"
                   title={t("Označiť všetky zobrazené požiadavky pre hromadnú akciu", "Select all visible requirements for a bulk action")}
                 >
                   <span>{t("Označiť zobrazené", "Select visible")} ({filteredRequirements.length})</span>
@@ -1245,7 +1321,7 @@ export function ASVSWorkspace() {
 
           {/* Dedicated High-Utility Bulk Actions Bar */}
           {selectedIds.size > 0 && (
-            <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white px-5 py-2.5 flex items-center justify-between gap-3 shadow-md border-b border-blue-900 flex-wrap animate-in slide-in-from-top-1 duration-150">
+            <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white px-5 py-2.5 flex items-center justify-between gap-3 shadow-md border-b border-blue-900 flex-wrap motion-safe:animate-in motion-safe:slide-in-from-top-1 motion-safe:duration-150">
               <div className="flex items-center gap-2.5">
                 <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-extrabold shadow-xs">
                   {selectedIds.size}
@@ -1260,7 +1336,7 @@ export function ASVSWorkspace() {
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   onClick={() => handleBulkStatusDirect("Implemented")}
-                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded shadow-xs transition-colors cursor-pointer flex items-center gap-1"
+                  className="ui-button px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded shadow-xs transition-colors cursor-pointer flex items-center gap-1"
                   title={t("Nastaviť vybrané ako Implemented", "Set selection to Implemented")}
                 >
                   <ShieldCheck size={13} />
@@ -1268,21 +1344,21 @@ export function ASVSWorkspace() {
                 </button>
                 <button
                   onClick={() => handleBulkStatusDirect("Partial")}
-                  className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded shadow-xs transition-colors cursor-pointer"
+                  className="ui-button px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded shadow-xs transition-colors cursor-pointer"
                   title={t("Nastaviť vybrané ako Partial", "Set selection to Partial")}
                 >
                   <span>Partial</span>
                 </button>
                 <button
                   onClick={() => handleBulkStatusDirect("Missing")}
-                  className="px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded shadow-xs transition-colors cursor-pointer"
+                  className="ui-button px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded shadow-xs transition-colors cursor-pointer"
                   title={t("Nastaviť vybrané ako Missing", "Set selection to Missing")}
                 >
                   <span>Missing</span>
                 </button>
                 <button
                   onClick={() => openBulkNaModal(Array.from(selectedIds))}
-                  className="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded shadow-xs transition-colors cursor-pointer"
+                  className="ui-button px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold rounded shadow-xs transition-colors cursor-pointer"
                   title={t("Nastaviť vybrané ako N/A s odôvodnením", "Set selection to N/A with a reason")}
                 >
                   <span>N/A...</span>
@@ -1295,7 +1371,7 @@ export function ASVSWorkspace() {
                     setBulkNoteError(null);
                     setIsBulkNoteModalOpen(true);
                   }}
-                  className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded shadow-xs transition-colors cursor-pointer flex items-center gap-1"
+                  className="ui-button px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded shadow-xs transition-colors cursor-pointer flex items-center gap-1"
                   title={t("Pripojiť spoločnú poznámku alebo dôkaz ku všetkým vybraným", "Append a shared note or evidence to the selection")}
                 >
                   <FileText size={13} />
@@ -1353,12 +1429,12 @@ export function ASVSWorkspace() {
                   const showSectionHeader = !previousReq || previousReq.sectionId !== req.sectionId;
 
                   const getRowStyle = () => {
-                    if (req.triageReason) return "opacity-60 bg-slate-50";
+                    if (req.triageReason) return "bg-slate-50";
                     switch (req.status) {
                       case "Implemented": return "bg-green-50/20";
                       case "Partial": return "bg-orange-50/20";
                       case "Missing": return "bg-red-50/20";
-                      case "N/A": return "opacity-60 bg-slate-50";
+                      case "N/A": return "bg-slate-50";
                       default: return "";
                     }
                   };
@@ -1409,7 +1485,7 @@ export function ASVSWorkspace() {
                           {req.triageReason && (
                             <div className="mt-1 flex items-start gap-1.5 text-[11px] text-blue-700 bg-blue-50/60 p-1.5 rounded border border-blue-100">
                               <Info size={13} className="shrink-0 mt-0.5" />
-                              <span><strong>{t("Vylúčené technológiou:", "Excluded by technology:")}</strong> {req.triageReason}</span>
+                              <span><strong>{t("Vylúčené technológiou:", "Excluded by technology:")}</strong> {formatTriageReason(req, language)}</span>
                             </div>
                           )}
                         </td>
@@ -1471,7 +1547,7 @@ export function ASVSWorkspace() {
                       {isExpanded && (() => {
                         const guide = getVerificationGuide(req, language);
                         return (
-                          <tr id={`desktop-details-${req.id}`} className="bg-slate-50/70 border-b border-slate-200 animate-in fade-in duration-150">
+                          <tr id={`desktop-details-${req.id}`} className="bg-slate-50/70 border-b border-slate-200 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150">
                             <td colSpan={7} className="px-0 py-0">
                               <div className="p-4 md:p-5 border-l-4 border-blue-500 mx-4 md:mx-6 my-3 bg-white shadow-xs rounded-r-lg border border-slate-200/80">
                                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -1654,7 +1730,7 @@ export function ASVSWorkspace() {
                         {asvsSections.find(section => section.id === req.sectionId)?.name || req.sectionName || req.title}
                       </div>
                     )}
-                    <article className={`p-4 ${isSelected ? "bg-blue-50/50" : "bg-white"} ${req.triageReason || req.status === "N/A" ? "opacity-75" : ""}`}>
+                    <article className={`p-4 ${isSelected ? "bg-blue-50/50" : req.triageReason || req.status === "N/A" ? "bg-slate-50" : "bg-white"}`}>
                       <div className="flex items-start gap-2">
                         <input
                           type="checkbox"
@@ -1675,7 +1751,7 @@ export function ASVSWorkspace() {
                           <p className="mt-2 text-sm leading-relaxed text-slate-800">{req.description}</p>
                           {req.triageReason && (
                             <p className="mt-2 rounded border border-blue-100 bg-blue-50 p-2 text-xs text-blue-800">
-                              <strong>{t("Vylúčené technológiou:", "Excluded by technology:")}</strong> {req.triageReason}
+                              <strong>{t("Vylúčené technológiou:", "Excluded by technology:")}</strong> {formatTriageReason(req, language)}
                             </p>
                           )}
                           <label className="mt-3 block text-[10px] font-bold uppercase tracking-wide text-slate-500" htmlFor={`mobile-status-${req.id}`}>{t("Stav", "Status")}</label>
@@ -1830,7 +1906,7 @@ export function ASVSWorkspace() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs"
+                  className="ui-button px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs"
                 >
                   {t(`Uložiť pre ${selectedIds.size} kontrol`, `Save for ${selectedIds.size} controls`)}
                 </button>
@@ -1901,7 +1977,7 @@ export function ASVSWorkspace() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs"
+                  className="ui-button px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs"
                 >
                   {t(`Označiť ${bulkNaTargetIds.length} ako N/A`, `Mark ${bulkNaTargetIds.length} as N/A`)}
                 </button>

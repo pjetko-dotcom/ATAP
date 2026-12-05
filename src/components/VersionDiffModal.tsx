@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { 
   X, 
   Scale, 
@@ -74,6 +74,13 @@ export function VersionDiffModal() {
     } catch (error) {
       console.error("Failed to load architecture for version comparison", error);
     }
+    let categorization: AnalysisVersionSnapshot["data"]["categorization"];
+    try {
+      const stored = localStorage.getItem(`atap_project_categorization_${analysis.id}`);
+      if (stored) categorization = JSON.parse(stored);
+    } catch (error) {
+      console.error("Failed to load categorization for version comparison", error);
+    }
 
     const storedTargetLevel = localStorage.getItem(`atap_asvs_target_level_${analysis.id}`);
     const targetLevel = storedTargetLevel === "all" ? "all" : Number(storedTargetLevel) || undefined;
@@ -112,6 +119,7 @@ export function VersionDiffModal() {
         threats: threatsList,
         targetLevel,
         systemType: analysis.systemType,
+        categorization,
         architecture,
       }
     };
@@ -134,6 +142,12 @@ export function VersionDiffModal() {
   const [versionBId, setVersionBId] = useState<string>(() => {
     return diffInitialVersions.versionB || currentWorkingVersion;
   });
+  useEffect(() => {
+    if (isDiffModalOpen) {
+      setVersionAId(diffInitialVersions.versionA);
+      setVersionBId(diffInitialVersions.versionB);
+    }
+  }, [isDiffModalOpen, diffInitialVersions.versionA, diffInitialVersions.versionB]);
 
   const [activeTab, setActiveTab] = useState<"asvs" | "threats" | "context">("asvs");
   const [asvsFilter, setAsvsFilter] = useState<"all" | "status" | "notes">("all");
@@ -154,10 +168,23 @@ export function VersionDiffModal() {
     return availableVersions.find(v => v.version === versionBId) || currentWorkingSnapshot;
   }, [versionBId, availableVersions, currentWorkingSnapshot, currentWorkingVersion, allVersions]);
 
-  // Compute diff
+  // The diff algorithm treats missing fields as empty, which would otherwise
+  // turn unavailable historical state into spurious changes.
+  const requiredFields = ["asvsReqs", "threats", "context", "architecture"] as const;
+  const missingRequired = requiredFields.some(field => snapA.data?.[field] == null || snapB.data?.[field] == null);
+  const optionalFields = ["targetLevel", "systemType", "categorization"] as const;
+  const mismatchedOptional = optionalFields.some(field => (snapA.data?.[field] == null) !== (snapB.data?.[field] == null));
+  const missingArchitecture = [snapA, snapB].some(s =>
+    !Array.isArray(s.data?.architecture?.components) || !Array.isArray(s.data?.architecture?.flows));
+  const incompleteDiff = missingRequired || mismatchedOptional || missingArchitecture;
+  const omittedOptional = optionalFields.some(field => snapA.data?.[field] == null || snapB.data?.[field] == null);
   const diffResult = useMemo(() => {
+    if (incompleteDiff) {
+      const empty = { ...snapA, data: {} };
+      return computeVersionDiff(empty, empty, language);
+    }
     return computeVersionDiff(snapA, snapB, language);
-  }, [snapA, snapB, language]);
+  }, [snapA, snapB, language, incompleteDiff]);
 
   if (!isDiffModalOpen) return null;
 
@@ -229,9 +256,9 @@ export function VersionDiffModal() {
             <div>
               <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
                 {t("Porovnanie verzií (Version Diff)", "Version comparison (Version Diff)")}
-                <span className="px-2 py-0.5 bg-blue-500/20 text-blue-300 border border-blue-400/30 rounded text-xs font-semibold">
+                {!incompleteDiff && <span className="px-2 py-0.5 bg-blue-500/20 text-blue-300 border border-blue-400/30 rounded text-xs font-semibold">
                   {diffResult.totalChangesCount} {t("zmien celkovo", "changes total")}
-                </span>
+                </span>}
               </h3>
               <p className="text-xs text-slate-300">{analysis.name}</p>
             </div>
@@ -240,6 +267,8 @@ export function VersionDiffModal() {
           <div className="flex items-center gap-2">
             <button
               onClick={handleCopySummary}
+              disabled={incompleteDiff}
+              aria-disabled={incompleteDiff}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold border border-slate-700 transition-colors cursor-pointer"
               title={t("Kopírovať súhrn rozdielov do schránky", "Copy change summary to clipboard")}
             >
@@ -298,6 +327,13 @@ export function VersionDiffModal() {
           </div>
         </div>
 
+        {incompleteDiff ? (
+          <div role="status" className="m-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            {t("Porovnanie nie je dostupné: aspoň jedna verzia neobsahuje údaje potrebné na spoľahlivý diff.",
+              "Comparison unavailable: at least one version lacks data required for a reliable diff.")}
+          </div>
+        ) : <>
+        {omittedOptional && <p className="mx-6 mt-3 text-xs text-amber-800">{t("Niektoré nastavenia v oboch verziách chýbajú a nemožno ich porovnať.", "Some settings are missing from both versions and cannot be compared.")}</p>}
         {/* Delta KPI Cards */}
         <div className="px-6 py-3 bg-white border-b border-slate-200 grid grid-cols-2 sm:grid-cols-5 gap-3 shrink-0">
           
@@ -698,6 +734,7 @@ export function VersionDiffModal() {
 
         </div>
 
+        </>}
         {/* Footer */}
         <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
           <div className="text-xs text-slate-500">

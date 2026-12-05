@@ -655,7 +655,7 @@ export function ThreatRegister() {
           
           <button 
             onClick={openAddModal}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-blue-700 transition-colors"
+            className="ui-button flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg shadow-sm hover:bg-blue-700"
           >
             <Plus size={16} />
             {t("Pridať hrozbu", "Add Threat")}
@@ -1014,7 +1014,7 @@ export function ThreatRegister() {
               <button 
                 type="submit"
                 form="threat-form"
-                className="px-6 py-2 bg-blue-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors"
+                className="ui-button px-5 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg shadow-sm hover:bg-blue-700"
               >
                 {editingThreat ? t("Uložiť zmeny", "Save Changes") : t("Zaznamenať hrozbu", "Log Threat")}
               </button>

@@ -94,6 +94,12 @@ Výsledné inštalačné balíčky a portable súbory nájdete v priečinku `rel
 
 ## 🛡️ Kľúčové Funkcie Platformy
 
+### Verzia 1.4.0
+
+ASVS sprievodca postupne vyhodnocuje technológie, umožňuje odpoveď Neviem a pred vylúčením zobrazí dotknuté kontroly. Nevyhodnotené kontroly sú Pending. Tri fázy menia iba zobrazenie; cieľová úroveň a export zostávajú samostatné. Existujúce automatické a neodôvodnené N/A vyžadujú nové posúdenie. JSON zálohu možno použiť na prenos dát; chráňte ju ako citlivý nešifrovaný súbor.
+
+Finálne a historické verzie sa zobrazujú iba na čítanie ako uložené údaje snapshotu. Na úpravy alebo vytvorenie reportu otvorte novú pracovnú verziu; neúplné staršie snapshoty nemožno obnoviť ako pracovnú verziu. JSON zálohovanie je dostupné na prehľade projektov.
+
 ### Verzia 1.3.6
 
 ASVS upozorňuje na požiadavky dostupné až na vyššej úrovni. Opravený je aj dátum vytvorenia ukážkových analýz AVERT.
@@ -140,7 +146,7 @@ Samostatný prepínač s vlajkou v navigácii mení jazyk rozhrania bez obnoveni
 
 ### Produktové označenie a kompatibilita
 
-Aplikácia sa od verzie 1.0 označuje ako AVERT. Identifikátor Electron `com.atap.threatanalysis`, existujúci priečinok používateľských dát a kľúče `atap_*` v lokálnom úložisku zostávajú zámerne nezmenené. Aktuálna verzia načíta aj staršie JSON zálohy formátu 1.0, ktoré však zistenia neobsahujú. Pri prepísaní takou zálohou zostanú existujúce zistenia nezmenené; pri obnove ako nový projekt chýbajú. Nové zálohy používajú formát 1.1 a staršie verzie aplikácie ich nemusia načítať.
+Aplikácia sa od verzie 1.0 označuje ako AVERT. Identifikátor Electron `com.atap.threatanalysis`, existujúci priečinok používateľských dát a kľúče `atap_*` v lokálnom úložisku zostávajú zámerne nezmenené. Aktuálna verzia načíta aj staršie JSON zálohy formátu 1.0, ktoré však zistenia neobsahujú. Pri prepísaní takou zálohou zostanú existujúce zistenia nezmenené; pri obnove ako nový projekt chýbajú. Nové zálohy používajú formát 1.2 a staršie verzie aplikácie ich nemusia načítať.
 
 ---
 
@@ -164,6 +170,8 @@ Aplikácia sa od verzie 1.0 označuje ako AVERT. Identifikátor Electron `com.at
 
 Na počítači s Node.js a npm podľa požiadaviek vyššie spustite `npm ci` a `npm run build:websupport`. Nahrajte **obsah** vygenerovaného `public/` cez SFTP do adresára `avert/` v koreňovom adresári existujúceho webu. Nahrajte aj skrytý súbor `.htaccess`; niektorí SFTP klienti ho štandardne nezobrazujú. `public/` je ignorovaný Gitom a je určený iba pre vygenerovaný web. Každý Websupport build pred zostavením vymaže celý lokálny `public/assets/` a vygeneruje ho nanovo; neukladajte tam vlastné súbory. Ostatný obsah `public/` sa automaticky nemaže, ale `index.html` a `.htaccess` sa prepíšu. Súbory na serveri sa tým nemenia; zastarané súbory tam treba spravovať osobitne. Nastavenia v [`deploy/websupport.htaccess`](./deploy/websupport.htaccess) predpokladajú `/avert/`, Apache s `mod_rewrite`, `mod_headers` a povolenými príslušnými direktívami `.htaccess`.
 
+Ak chcete výstup na nahratie v `dist/`, spustite `npm run build:websupport -- --outDir dist --emptyOutDir`. Tento príkaz celý obsah `dist/` nahradí statickým balíkom pre `/avert/`; následný bežný alebo Electron build ho opäť prepíše, preto Websupport build spustite ako posledný.
+
 Po nasadení vyskúšajte `https://vaša-doména/avert/`, navigáciu a obnovenie vnorených stránok. Nadradené rewrite pravidlá existujúceho webu môžu vyžadovať výnimku pre `/avert/`. Tento balík neobsahuje Express ani databázový server. Node.js je potrebný na **zostavenie**, nie na prevádzku statických súborov.
 
 Apache konfigurácia posiela CSP vrátane zákazu vkladania stránky do rámcov a ďalšie bezpečnostné hlavičky. Hlavička `X-Robots-Tag` žiada neindexovanie a pravidlo vracia HTTP 403 známym robotom podľa `User-Agent`, vrátane bežne identifikovaných AI robotov. Po nasadení overte hlavičky a odpovede servera; lokálny náhľad Vite `.htaccess` nevykonáva.
@@ -183,6 +191,7 @@ Dáta sa ukladajú do prehliadača, nie na hosting; používatelia ani zariadeni
 
 ## 🔒 Bezpečnostný Profil
 
+* `npm audit` k 5. 12. 2026 stále hlási zraniteľnosti v nepriamych závislostiach `tar` a `glob`. `tar` používa zostavovanie Electronu; opravená hlavná verzia mení API používané nástrojmi. `glob` je aj v závislostiach ExcelJS a nemá dostupnú kompatibilnú opravu v používanom strome. Nevynucujte nekompatibilné verzie iba na odstránenie upozornenia; sledujte aktualizácie dodávateľov a audit pred vydaním zopakujte. Zostavovanie pracujúce s nedôveryhodnými archívmi izolujte od citlivých údajov.
 * Express server štandardne počúva na `0.0.0.0:3000` (`HOST` a `PORT` možno nastaviť). API nie je autentifikované; pre lokálne použitie nastavte `HOST=127.0.0.1` a API nevystavujte do nedôveryhodnej siete.
 * Produkčná CSP sa uplatňuje cez serverovú hlavičku a HTML meta tag. Vývoj povoľuje dodatočné Vite/HMR zdroje, ktoré sa do produkčnej CSP nepridávajú.
 * Import záloh kontroluje štruktúru a veľkosť (25 MiB, najviac 100 projektov); obnova sa pokúsi vrátiť pôvodné hodnoty pri zlyhaní zápisu.

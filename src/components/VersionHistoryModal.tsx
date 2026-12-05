@@ -98,7 +98,7 @@ export function VersionHistoryModal() {
                       setViewingVersion(currentWorkingVersion);
                       setIsHistoryModalOpen(false);
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer shadow-xs"
+                    className="ui-button flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs"
                   >
                     <Eye size={14} />
                     <span>{t("Zobraziť", "View")}</span>
@@ -222,7 +222,7 @@ export function VersionHistoryModal() {
               setIsHistoryModalOpen(false);
               setIsNewVersionModalOpen(true);
             }}
-            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm transition-colors cursor-pointer"
+            className="ui-button flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm"
           >
             <GitBranch size={15} />
             <span>{t("Vytvoriť novú verziu...", "Create new version...")}</span>

@@ -5,6 +5,7 @@ import { sanitizeCsvCell } from "./csv";
 import { calculateAsvsCoverage } from "./asvsMetrics";
 import { getInitialThreatsForAnalysis, summarizeThreats, type Threat } from "./threatModel";
 import { reportText, type ReportLanguage } from "./reportLanguage";
+import { formatTriageReason } from "./asvsTriage";
 
 export interface ExportOptions {
   analysisId?: string;
@@ -334,7 +335,7 @@ export async function exportASVSToExcel(
       level: `L${req.level}`,
       description: req.description || "",
       status: req.status || "Pending",
-      triageReason: req.triageReason || (reqAny.triageExcluded ? t("Vylúčené na základe dotazníka", "Excluded based on the questionnaire") : ""),
+      triageReason: formatTriageReason(req, language) || (reqAny.triageExcluded ? t("Vylúčené na základe dotazníka", "Excluded based on the questionnaire") : ""),
       verificationMethod: reqAny.verificationMethod || guide.method,
       keyQuestion: guide.keyQuestion || "",
       notes: req.notes || "",
@@ -511,7 +512,7 @@ export function exportASVSToCSV(
       sanitizeCsvCell(r.level),
       sanitizeCsvCell(r.description || ""),
       sanitizeCsvCell(r.status),
-      sanitizeCsvCell(r.triageReason || ""),
+      sanitizeCsvCell(formatTriageReason(r, language)),
       sanitizeCsvCell(r.notes || ""),
     ].join(",");
   }).join("\r\n");

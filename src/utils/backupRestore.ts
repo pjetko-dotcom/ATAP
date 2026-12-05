@@ -8,9 +8,10 @@
 import FileSaver from "file-saver";
 import { reportText, type ReportLanguage } from "./reportLanguage";
 import { isFinding, type Finding } from "./findings";
+import { getInitialThreatsForAnalysis } from "./threatModel";
 
 export interface ProjectBackupData {
-  version: "1.0" | "1.1";
+  version: "1.0" | "1.1" | "1.2";
   exportedAt: string;
   project: Record<string, unknown>;
   asvsReqs?: unknown[];
@@ -22,14 +23,30 @@ export interface ProjectBackupData {
   architecture?: Record<string, unknown>;
   threats?: unknown[];
   findings?: Finding[];
+  workspace?: {
+    legacyAsvsReqs: unknown[] | null;
+    activeReqId: string | null;
+    viewPreferences: Record<string, unknown> | null;
+    panelLocked: string | null;
+    asvsPhase: string | null;
+  };
 }
 
 export interface FullBackupArchive {
-  backupFormatVersion: "1.0" | "1.1";
+  backupFormatVersion: "1.0" | "1.1" | "1.2";
   type: "atap_full_backup";
   exportedAt: string;
   projectsCount: number;
   projects: ProjectBackupData[];
+  settings?: Record<string, string | null>;
+}
+
+function readStoredJson(key: string): unknown {
+  const raw = localStorage.getItem(key);
+  if (raw === null) return undefined;
+  const value: unknown = JSON.parse(raw);
+  if (value === null) throw new Error(`Invalid stored data: ${key}`);
+  return value;
 }
 
 /**
@@ -43,9 +60,9 @@ export function getProjectBackupObject(analysisId: string): ProjectBackupData | 
     const project = analyses.find((a: any) => a.id === analysisId);
     if (!project) return null;
 
-    const asvsReqs = JSON.parse(localStorage.getItem(`atap_asvs_v5_${analysisId}`) || "null");
-    const auditLogs = JSON.parse(localStorage.getItem(`atap_logs_v5_${analysisId}`) || "null");
-    const triageAnswers = JSON.parse(localStorage.getItem(`atap_triage_v5_${analysisId}`) || "null");
+    const asvsReqs = readStoredJson(`atap_asvs_v5_${analysisId}`);
+    const auditLogs = readStoredJson(`atap_logs_v5_${analysisId}`);
+    const triageAnswers = readStoredJson(`atap_triage_v5_${analysisId}`);
     const rawCategorization = localStorage.getItem(`atap_project_categorization_${analysisId}`);
     let categorizationAnswers: Record<string, string> | undefined;
     if (rawCategorization !== null) {
@@ -55,30 +72,42 @@ export function getProjectBackupObject(analysisId: string): ProjectBackupData | 
       }
       categorizationAnswers = parsed;
     }
-    const context = JSON.parse(localStorage.getItem(`atap_context_${analysisId}`) || "null");
-    const targetLevel = localStorage.getItem(`atap_asvs_target_level_${analysisId}`) || null;
-    const architecture = JSON.parse(localStorage.getItem(`atap_architecture_${analysisId}`) || "null");
-    const threats = JSON.parse(localStorage.getItem(`atap_threats_${analysisId}`) || "null");
+    const context = readStoredJson(`atap_context_${analysisId}`);
+    const targetLevel = localStorage.getItem(`atap_asvs_target_level_${analysisId}`);
+    const architecture = readStoredJson(`atap_architecture_${analysisId}`);
+    const storedThreats = readStoredJson(`atap_threats_${analysisId}`);
+    const threats = storedThreats === undefined && analysisId === "1" ? getInitialThreatsForAnalysis(analysisId) : storedThreats;
+    const legacyAsvs = readStoredJson(`atap_asvs_${analysisId}`);
+    const viewPreferences = readStoredJson(`atap_asvs_view_v1_${analysisId}`);
     const rawFindings = localStorage.getItem(`atap_findings_${analysisId}`);
     const findings: unknown = rawFindings === null ? [] : JSON.parse(rawFindings);
     if (!isValidFindings(findings) || containsUnsafeKeys(findings)) {
       throw new Error("Stored findings have an invalid or unsafe format.");
     }
 
-    return {
-      version: "1.1",
+    const backup: ProjectBackupData = {
+      version: "1.2",
       exportedAt: new Date().toISOString(),
       project,
-      asvsReqs: asvsReqs || undefined,
-      auditLogs: auditLogs || undefined,
-      triageAnswers: triageAnswers || undefined,
+      asvsReqs: asvsReqs as ProjectBackupData["asvsReqs"],
+      auditLogs: auditLogs as ProjectBackupData["auditLogs"],
+      triageAnswers: triageAnswers as ProjectBackupData["triageAnswers"],
       categorizationAnswers,
-      context: context || undefined,
-      targetLevel: targetLevel ? (targetLevel === "all" ? "all" : parseInt(targetLevel, 10)) : undefined,
-      architecture: architecture || undefined,
-      threats: threats || undefined,
-      findings
+      context: context as ProjectBackupData["context"],
+      targetLevel: targetLevel === null ? undefined : (targetLevel === "all" || targetLevel === '"all"' ? "all" : Number(targetLevel)),
+      architecture: architecture as ProjectBackupData["architecture"],
+      threats: threats as ProjectBackupData["threats"],
+      findings,
+      workspace: {
+        legacyAsvsReqs: (legacyAsvs ?? null) as unknown[] | null,
+        activeReqId: localStorage.getItem(`atap_active_req_v5_${analysisId}`),
+        viewPreferences: (viewPreferences ?? null) as Record<string, unknown> | null,
+        panelLocked: localStorage.getItem(`atap_analysis_panel_locked_${analysisId}`),
+        asvsPhase: localStorage.getItem(`atap_asvs_phase_${analysisId}`),
+      },
     };
+    if (validateBackup(JSON.stringify(backup), "en")) throw new Error("Stored project data cannot be safely backed up.");
+    return backup;
   } catch (err) {
     console.error("Failed to build project backup object:", err);
     return null;
@@ -96,9 +125,12 @@ export function exportSingleProjectBackup(analysisId: string): boolean {
   const sanitizedName = projectName
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, "_");
-  const fileName = `AVERT_backup_${sanitizedName}_v${backup.project.currentVersion || "1.0"}_${new Date().toISOString().split("T")[0]}.json`;
+  const version = typeof backup.project.currentVersion === "string" ? backup.project.currentVersion.replace(/[^a-zA-Z0-9_.-]/g, "_") : "1.0";
+  const fileName = `AVERT_backup_${sanitizedName}_v${version}_${new Date().toISOString().split("T")[0]}.json`;
 
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8" });
+  const json = JSON.stringify(backup, null, 2);
+  if (new Blob([json]).size > MAX_BACKUP_SIZE) return false;
+  const blob = new Blob([json], { type: "application/json;charset=utf-8" });
   FileSaver.saveAs(blob, fileName);
   return true;
 }
@@ -109,9 +141,8 @@ export function exportSingleProjectBackup(analysisId: string): boolean {
 export function exportAllProjectsBackup(): boolean {
   try {
     const rawAnalyses = localStorage.getItem("atap_analyses");
-    if (!rawAnalyses) return false;
-    const analyses = JSON.parse(rawAnalyses);
-    if (!Array.isArray(analyses) || analyses.length === 0) return false;
+    const analyses = rawAnalyses === null ? [] : JSON.parse(rawAnalyses);
+    if (!Array.isArray(analyses)) return false;
 
     const projectBackups: ProjectBackupData[] = [];
     for (const a of analyses) {
@@ -121,15 +152,18 @@ export function exportAllProjectsBackup(): boolean {
     }
 
     const archive: FullBackupArchive = {
-      backupFormatVersion: "1.1",
+      backupFormatVersion: "1.2",
       type: "atap_full_backup",
       exportedAt: new Date().toISOString(),
       projectsCount: projectBackups.length,
-      projects: projectBackups
+      projects: projectBackups,
+      settings: Object.fromEntries(GLOBAL_STORAGE_KEYS.map(key => [key, localStorage.getItem(key)])),
     };
 
     const fileName = `AVERT_full_backup_${projectBackups.length}_projects_${new Date().toISOString().split("T")[0]}.json`;
-    const blob = new Blob([JSON.stringify(archive, null, 2)], { type: "application/json;charset=utf-8" });
+    const json = JSON.stringify(archive, null, 2);
+    if (new Blob([json]).size > MAX_BACKUP_SIZE || validateBackup(json, "en")) return false;
+    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
     FileSaver.saveAs(blob, fileName);
     return true;
   } catch (err) {
@@ -148,6 +182,11 @@ export interface RestoreResult {
 export const MAX_BACKUP_SIZE = 25 * 1024 * 1024;
 const MAX_PROJECTS_PER_BACKUP = 100;
 const MAX_FINDINGS_PER_PROJECT = 10000;
+const GLOBAL_STORAGE_KEYS = [
+  "atap_ui_language", "atap_local_profile_name", "atap_sidebar_locked",
+  "atap_threats_summary_expanded", "atap_workspace_schema",
+  "atap_avert_demo_projects_installed_v1", "atap_last_backup_time",
+] as const;
 const PROJECT_STORAGE_SUFFIXES = [
   "asvs_v5",
   "logs_v5",
@@ -156,6 +195,10 @@ const PROJECT_STORAGE_SUFFIXES = [
   "asvs_target_level",
   "architecture",
   "threats",
+] as const;
+const COMPLETE_PROJECT_STORAGE_SUFFIXES = [
+  ...PROJECT_STORAGE_SUFFIXES, "project_categorization", "findings", "asvs",
+  "active_req_v5", "asvs_view_v1", "analysis_panel_locked", "asvs_phase",
 ] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -186,11 +229,32 @@ function isValidCategorizationAnswers(value: unknown): value is Record<string, s
     Object.keys(value).length <= 1000 && Object.values(value).every(answer => typeof answer === "string");
 }
 
-function isSupportedVersion(value: unknown): value is "1.0" | "1.1" {
-  return value === "1.0" || value === "1.1";
+function validSnapshotPayloads(versions: unknown): boolean {
+  if (versions === undefined) return true;
+  if (!isRecordArray(versions, 10000)) return false;
+  const jsonKeys = new Set(["asvsReqs", "legacyAsvsReqs", "triageAnswers", "context", "architecture", "threats", "categorization", "findings", "logs", "viewPreferences"]);
+  for (const snapshot of versions) {
+    if (snapshot.workspace === undefined) continue;
+    if (!isRecord(snapshot.workspace) || !isRecord(snapshot.workspace.values)) return false;
+    for (const [key, raw] of Object.entries(snapshot.workspace.values)) {
+      if (raw !== null && typeof raw !== "string") return false;
+      if (raw !== null && jsonKeys.has(key)) {
+        try {
+          if (containsUnsafeKeys(JSON.parse(raw as string))) return false;
+        } catch {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
 }
 
-function getBackupItems(parsed: unknown, language: ReportLanguage): { items: ProjectBackupData[] } | { error: string } {
+function isSupportedVersion(value: unknown): value is "1.0" | "1.1" | "1.2" {
+  return value === "1.0" || value === "1.1" || value === "1.2";
+}
+
+function getBackupItems(parsed: unknown, language: ReportLanguage): { items: ProjectBackupData[]; settings?: Record<string, string | null> } | { error: string } {
   const t = (sk: string, en: string) => reportText(language, sk, en);
   if (!isRecord(parsed) || containsUnsafeKeys(parsed)) {
     return { error: t("Záloha obsahuje neplatnú alebo nebezpečnú štruktúru.", "The backup contains an invalid or unsafe structure.") };
@@ -205,7 +269,7 @@ function getBackupItems(parsed: unknown, language: ReportLanguage): { items: Pro
     return { error: t("Neplatný formát zálohy. Súbor neobsahuje platnú štruktúru projektu AVERT alebo staršej verzie ATAP.", "Invalid backup format. The file does not contain a valid AVERT or legacy ATAP project structure.") };
   }
 
-  if (candidates.length === 0 || candidates.length > MAX_PROJECTS_PER_BACKUP) {
+  if ((candidates.length === 0 && !(parsed.type === "atap_full_backup" && parsed.backupFormatVersion === "1.2")) || candidates.length > MAX_PROJECTS_PER_BACKUP) {
     return { error: t(`Záloha musí obsahovať 1 až ${MAX_PROJECTS_PER_BACKUP} projektov.`, `The backup must contain 1 to ${MAX_PROJECTS_PER_BACKUP} projects.`) };
   }
 
@@ -230,8 +294,11 @@ function getBackupItems(parsed: unknown, language: ReportLanguage): { items: Pro
       return { error: t("Záloha obsahuje opakované ID projektu.", "The backup contains duplicate project IDs.") };
     }
     projectIds.add(project.id);
+    if (!validSnapshotPayloads(project.versions)) {
+      return { error: t("História verzií má neplatný formát.", "The version history has an invalid format.") };
+    }
 
-    if ((candidate.version === "1.1" || candidate.findings !== undefined) && !isValidFindings(candidate.findings)) {
+    if ((candidate.version !== "1.0" || candidate.findings !== undefined) && !isValidFindings(candidate.findings)) {
       return { error: t("Zistenia v zálohe majú neplatný formát.", "The findings in the backup have an invalid format.") };
     }
 
@@ -271,15 +338,46 @@ function getBackupItems(parsed: unknown, language: ReportLanguage): { items: Pro
     if (candidate.threats !== undefined && !isRecordArray(candidate.threats, 10000)) {
       return { error: t("Register hrozieb v zálohe má neplatný formát.", "The threat register in the backup has an invalid format.") };
     }
+    if (candidate.version === "1.2") {
+      const workspace = candidate.workspace;
+      if (!isRecord(workspace) ||
+        !(workspace.legacyAsvsReqs === null || isRecordArray(workspace.legacyAsvsReqs, 5000)) ||
+        !(workspace.activeReqId === null || (typeof workspace.activeReqId === "string" && workspace.activeReqId.length <= 1000)) ||
+        !(workspace.viewPreferences === null || isRecord(workspace.viewPreferences)) ||
+        !(workspace.panelLocked === null || workspace.panelLocked === "true" || workspace.panelLocked === "false") ||
+        !(workspace.asvsPhase === null || workspace.asvsPhase === "initial" || workspace.asvsPhase === "targeted" || workspace.asvsPhase === "deep")) {
+        return { error: t("Nastavenia pracovného priestoru sú neplatné.", "The project workspace settings are invalid.") };
+      }
+    }
 
     items.push(candidate as unknown as ProjectBackupData);
   }
 
-  return { items };
+  let settings: Record<string, string | null> | undefined;
+  if (parsed.type === "atap_full_backup" && parsed.backupFormatVersion === "1.2") {
+    if (!isRecord(parsed.settings) ||
+      Object.keys(parsed.settings).some(key => !GLOBAL_STORAGE_KEYS.includes(key as typeof GLOBAL_STORAGE_KEYS[number])) ||
+      GLOBAL_STORAGE_KEYS.some(key => !Object.hasOwn(parsed.settings as object, key) ||
+        !validGlobalSetting(key, (parsed.settings as Record<string, unknown>)[key]))) {
+      return { error: t("Globálne nastavenia v zálohe sú neplatné.", "The global settings in the backup are invalid.") };
+    }
+    settings = parsed.settings as Record<string, string | null>;
+  }
+  return { items, settings };
 }
 
-function parseBackup(jsonString: string, language: ReportLanguage): { items: ProjectBackupData[] } | { error: string } {
-  if (!jsonString || jsonString.length > MAX_BACKUP_SIZE) {
+function validGlobalSetting(key: typeof GLOBAL_STORAGE_KEYS[number], value: unknown): boolean {
+  if (value === null) return true;
+  if (typeof value !== "string" || value.length > 1000) return false;
+  if (key === "atap_ui_language") return value === "sk" || value === "en";
+  if (key === "atap_sidebar_locked" || key === "atap_threats_summary_expanded") return value === "true" || value === "false";
+  if (key === "atap_avert_demo_projects_installed_v1") return value === "1";
+  if (key === "atap_workspace_schema") return value === "1.1";
+  return true;
+}
+
+function parseBackup(jsonString: string, language: ReportLanguage): { items: ProjectBackupData[]; settings?: Record<string, string | null> } | { error: string } {
+  if (!jsonString || jsonString.length > MAX_BACKUP_SIZE || new Blob([jsonString]).size > MAX_BACKUP_SIZE) {
     return { error: reportText(language, "Súbor zálohy je prázdny alebo presahuje maximálnu povolenú veľkosť (25 MB).", "The backup is empty or exceeds the maximum permitted size (25 MB).") };
   }
 
@@ -351,7 +449,7 @@ export function restoreBackup(jsonString: string, mode: 'new_id' | 'overwrite' =
       // If overwrite mode, remove existing project metadata
       if (mode === 'overwrite') {
         currentAnalyses = currentAnalyses.filter(a => a.id !== targetId);
-        for (const suffix of PROJECT_STORAGE_SUFFIXES) {
+        for (const suffix of item.version === "1.2" ? COMPLETE_PROJECT_STORAGE_SUFFIXES : PROJECT_STORAGE_SUFFIXES) {
           writes.set(`atap_${suffix}_${targetId}`, null);
         }
       }
@@ -369,12 +467,25 @@ export function restoreBackup(jsonString: string, mode: 'new_id' | 'overwrite' =
         [`atap_findings_${targetId}`, item.findings],
       ];
       for (const [key, value] of projectData) {
-        if (value !== undefined) writes.set(key, JSON.stringify(value));
+        if (value !== undefined) writes.set(key, key === `atap_asvs_target_level_${targetId}` ? String(value) : JSON.stringify(value));
+      }
+      if (item.version === "1.2" && item.workspace) {
+        const workspaceData: Array<[string, string | null]> = [
+          [`atap_asvs_${targetId}`, item.workspace.legacyAsvsReqs === null ? null : JSON.stringify(item.workspace.legacyAsvsReqs)],
+          [`atap_active_req_v5_${targetId}`, item.workspace.activeReqId],
+          [`atap_asvs_view_v1_${targetId}`, item.workspace.viewPreferences === null ? null : JSON.stringify(item.workspace.viewPreferences)],
+          [`atap_analysis_panel_locked_${targetId}`, item.workspace.panelLocked],
+          [`atap_asvs_phase_${targetId}`, item.workspace.asvsPhase],
+        ];
+        for (const [key, value] of workspaceData) writes.set(key, value);
       }
 
       restoredNames.push(targetName);
     }
 
+    if (parsed.settings) {
+      for (const key of GLOBAL_STORAGE_KEYS) writes.set(key, parsed.settings[key]);
+    }
     writes.set("atap_analyses", JSON.stringify(currentAnalyses));
 
     const previousValues = new Map<string, string | null>();

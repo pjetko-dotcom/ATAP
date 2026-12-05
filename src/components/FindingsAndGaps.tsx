@@ -168,7 +168,7 @@ export function FindingsAndGaps() {
           <div className="flex items-center gap-2">
             <button 
               onClick={generateGapAnalysis}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md shadow-sm transition-all bg-blue-600 text-white hover:bg-blue-700"
+              className="ui-button flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg shadow-sm bg-blue-600 text-white hover:bg-blue-700"
             >
               <ShieldAlert size={16} />
               {t("Vytvoriť analýzu nedostatkov", "Generate Gap Analysis")}
@@ -180,7 +180,7 @@ export function FindingsAndGaps() {
             onClick={exportFindingsReport}
             aria-label={t("Exportovať report zistení ako CSV", "Export findings report as CSV")}
             title={t("Stiahnuť report zistení ako CSV", "Download findings report as CSV")}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-blue-700 transition-colors"
+            className="ui-button flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 text-slate-700 text-sm font-semibold rounded-lg shadow-xs hover:bg-slate-50"
           >
             <FileText size={16} />
             {t("Exportovať report (.csv)", "Export Report (.csv)")}

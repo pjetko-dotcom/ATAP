@@ -6,6 +6,15 @@ Zmeny sú zoradené od najnovšej verzie. Priebežné zmeny sa zaznamenávajú d
 
 Zatiaľ bez zmien.
 
+## 1.4.0 — 2026-12-05
+
+- Zjednotené akčné tlačidlá, navigácia a panely, jemné interakcie a čitateľnejšie štítky pri zachovaní kompaktného pracovného priestoru.
+- Aktualizované Electron, Vite a vybrané závislosti vrátane opravy kritického nálezu v `cross-spawn`; známe zostávajúce nálezy sú popísané v bezpečnostnom profile.
+- Dvojjazyčný postupný ASVS sprievodca s odpoveďou Neviem, kontrolou vylúčených požiadaviek a vetvením OAuth. Automatické pravidlá používajú iba technologicky špecifické oblasti.
+- Nevyhodnotené kontroly začínajú ako Pending. Staré automatické alebo neodôvodnené N/A sa pri spustení vrátia na posúdenie; poznámky a dôkazy zostávajú zachované. Triáž uchováva pôvodné stavy.
+- Tri fázy zobrazovania, oddelené od cieľovej úrovne a exportu; pridaný počet čakajúcich kontrol.
+- Rozšírený prenos dát a verzií pomocou JSON zálohy. Záloha nie je šifrovaná aplikáciou.
+
 ## 1.3.6 — 2026-11-28
 
 - ASVS vysvetľuje sekcie bez požiadaviek na zvolenej úrovni, ak obsahujú požiadavky na vyššej úrovni.
