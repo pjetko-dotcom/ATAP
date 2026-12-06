@@ -1,7 +1,7 @@
 {
   "name": "avert-security-assessment-platform",
   "private": true,
-  "version": "1.4.2",
+  "version": "1.4.3",
   "type": "module",
   "main": "electron/main.cjs",
   "engines": {

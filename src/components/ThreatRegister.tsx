@@ -583,7 +583,7 @@ export function ThreatRegister() {
       )}
 
       {/* Main Workspace */}
-      <div className="flex-1 min-h-0 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-[20rem] bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
         {/* Toolbar */}
         <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap gap-4 items-center justify-between bg-slate-50/50">
           <div className="flex items-center gap-3 flex-1 min-w-[300px]">

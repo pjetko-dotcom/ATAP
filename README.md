@@ -157,6 +157,12 @@ Podrobnosti o vývoji a aktuálnych príkazoch nájdete v
 
 ## 🛡️ Kľúčové Funkcie Platformy
 
+### Verzia 1.4.3
+
+Register hrozieb ponecháva tabuľke dostatok priestoru a umožňuje posúvanie aj
+na menších obrazovkách. Doplnená výhrada práv a postup zostavenia Websupport
+balíka po Electron builde.
+
 ### Verzia 1.4.2
 
 Manažérsky report dopĺňa účel systému, klasifikáciu údajov, najviac tri
