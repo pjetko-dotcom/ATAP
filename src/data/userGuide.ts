@@ -27,6 +27,37 @@ export const guideTopics: GuideTopic[] = [
     related: ["concepts", "context", "storage"],
   },
   {
+    id: "analysis-overview",
+    title: { sk: "Panel Prehľad analýzy", en: "Analysis overview panel" },
+    intro: {
+      sk: "Panel na pravej strane pracovného priestoru poskytuje rýchly prehľad priebehu overovania, prepojení komponentov DFD na požiadavky ASVS a posledných udalostí. Pomáha s orientáciou, ale jeho ukazovatele nie sú dôkazom úplnosti ani bezpečnosti analýzy.",
+      en: "The panel on the right side of the workspace gives a quick view of verification progress, DFD component links to ASVS requirements, and recent activity. It helps with orientation, but its indicators do not prove assessment completeness or system security.",
+    },
+    steps: [
+      { sk: "Na počítači sa panel pri prejdení kurzorom rozbalí; tlačidlom s pripináčikom ho môžete ponechať otvorený alebo znovu odopnúť. Voľba sa ukladá pre každú analýzu. Na mobile panel otvorte a zatvorte tlačidlom Prehľad analýzy.", en: "On desktop, the panel expands on hover; use the pin button to keep it open or unpin it. This preference is saved per analysis. On mobile, open and close it with the Analysis overview button." },
+      { sk: "Priebeh overovania zobrazuje ASVS pokrytie a počty splnených a hodnotených požiadaviek. Pokrytie je orientačný ukazovateľ v rozsahu aktuálneho hodnotenia, nie celkové bezpečnostné skóre.", en: "Verification progress shows ASVS coverage and counts of implemented and evaluated requirements. Coverage is an indicator for the current assessment scope, not an overall security score." },
+      { sk: "V zozname komponentov číslo vyjadruje počet splnených prepojených požiadaviek z celkového počtu prepojených požiadaviek. Kliknutím na názov komponentu otvoríte jeho miesto v DFD; v historickom zobrazení sú komponenty iba na čítanie.", en: "For each component, the count shows implemented linked requirements out of all linked requirements. Select a component name to open it in the DFD; components in historical views are read-only." },
+      { sk: "Panel zobrazuje najviac päť posledných udalostí auditnej stopy. Poznámku možno pridať cez + Poznámka; nepridávajte tajomstvá. Záznamy sú lokálne upraviteľné, nejde o nemenný ani autentifikovaný audit.", en: "The panel shows up to five recent activity-log entries. Use + Note to add an entry; do not include secrets. Entries are locally editable and are not an immutable or authenticated audit log." },
+    ],
+    related: ["start", "context", "architecture", "asvs", "audit"],
+  },
+  {
+    id: "version-diff",
+    title: { sk: "Porovnanie verzií (Diff)", en: "Version comparison (Diff)" },
+    intro: {
+      sk: "Diff pomáha skontrolovať, čo sa medzi dvoma stavmi analýzy zmenilo. Je užitočný pri revízii vývoja projektu, no zistené rozdiely treba odborne posúdiť; porovnanie samo nepotvrdzuje bezpečnosť ani správnosť zmien.",
+      en: "Diff helps review what changed between two analysis states. It is useful for reviewing project evolution, but changes still require expert review; the comparison does not certify security or correctness.",
+    },
+    steps: [
+      { sk: "Otvorte Diff verzií v hornom paneli alebo cez Viac → Porovnať verzie na menších obrazovkách. Porovnanie možno otvoriť aj z histórie verzií alebo z upozornenia pri prezeraní archívnej verzie.", en: "Open Version diff in the header, or choose More → Compare versions on smaller screens. You can also open a comparison from version history or the banner shown while viewing an archived version." },
+      { sk: "V poli Základ (A) vyberte starší alebo referenčný stav a v poli Porovnať s (B) stav, ktorý chcete skontrolovať. Obe verzie možno zmeniť v rozbaľovacích zoznamoch; poradie určuje smer zobrazenia zmien.", en: "Choose the earlier or reference state in Base (A), then the state to review in Compare with (B). Both versions can be changed in the selectors; their order determines the direction of the displayed changes." },
+      { sk: "Súhrn ukazuje zmenu cieľovej úrovne ASVS, pokrytia, splnených kontrol, otvorených hrozieb a otvorených rizík High/Critical. Záložky zobrazujú zmeny požiadaviek ASVS, registra hrozieb a kontextu, nastavení a vybraných údajov architektúry: ID a názvy komponentov, ID tokov, ich zdroj, cieľ a protokol. Pri ASVS možno filtrovať všetky zmeny, zmeny stavov alebo poznámok a prepojení.", en: "The summary shows changes in ASVS target level, coverage, implemented controls, open threats, and open High/Critical risks. Tabs show changes to ASVS requirements, the threat register, context, settings, and selected architecture data: component IDs and names, and flow IDs, sources, destinations, and protocols. ASVS changes can be filtered by all changes, status changes, or notes and links." },
+      { sk: "Tlačidlo Kopírovať diff skopíruje textový súhrn metrík a počtov zmien, nie celý detail porovnania. Pokrytie a počty sú orientačné a môžu závisieť od rozsahu hodnotenia; overte konkrétne zmenené položky a dôkazy.", en: "Copy diff copies a text summary of metrics and change counts, not the full comparison details. Coverage and counts are indicators that may depend on assessment scope; verify the changed items and evidence." },
+      { sk: "Porovnanie nie je dostupné, ak snapshotu chýbajú údaje potrebné na spoľahlivý diff. Staršie neúplné snapshoty preto nemusia byť porovnateľné; v takom prípade nejde o nulový počet zmien.", en: "A comparison is unavailable if a snapshot lacks data required for a reliable diff. Older incomplete snapshots may therefore be incomparable; this does not mean there were no changes." },
+    ],
+    related: ["audit", "asvs", "architecture", "risk"],
+  },
+  {
     id: "concepts",
     title: { sk: "Základy: modelovanie hrozieb, riziko a ASVS", en: "Fundamentals: threat modeling, risk and ASVS" },
     intro: {
@@ -176,10 +207,10 @@ export const guideTopics: GuideTopic[] = [
       en: "The activity log shows locally recorded actions and notes. It is stored in the browser, can be edited and is neither authenticated nor immutable.",
     },
     steps: [
-      { sk: "Pridávajte užitočné poznámky bez tajomstiev a pri významných zmenách vytvorte finálnu verziu. História umožňuje zobraziť uložené snapshoty; porovnanie verzií zobrazuje rozdiely oproti inému stavu.", en: "Add useful notes without secrets and create a final version at significant milestones. History lets you view saved snapshots; version comparison shows differences from another state." },
+      { sk: "Pridávajte užitočné poznámky bez tajomstiev a pri významných zmenách vytvorte finálnu verziu. História umožňuje zobraziť uložené snapshoty; podrobnosti o porovnaní dvoch stavov nájdete v téme Porovnanie verzií (Diff).", en: "Add useful notes without secrets and create a final version at significant milestones. History lets you view saved snapshots; see Version comparison (Diff) for details on comparing two states." },
       { sk: "Historický snapshot je určený na prezeranie; pre ďalšiu prácu sa vráťte k aktívnej verzii. Verzia ani auditná stopa nenahrádzajú externú zálohu alebo riadené schvaľovanie.", en: "Historical snapshots are for viewing; return to the active version to continue working. Neither versions nor the activity log replace an external backup or controlled approval process." },
     ],
-    related: ["findings", "export", "storage"],
+    related: ["findings", "export", "storage", "version-diff"],
     route: "audit",
   },
   {

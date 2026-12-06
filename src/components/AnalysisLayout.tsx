@@ -513,9 +513,10 @@ function AnalysisLayoutInner() {
             )}
             {!isReadOnly && <button
               onClick={() => setIsInfoPanelOpen(!isInfoPanelOpen)}
-              aria-label={t("Otvoriť kontextový panel", "Open context panel")}
+              aria-label={t("Otvoriť Prehľad analýzy", "Open analysis overview")}
               aria-expanded={isInfoPanelOpen}
-              aria-controls="analysis-context-panel"
+              aria-controls="analysis-overview-panel"
+              title={t("Otvoriť rýchly prehľad priebehu, komponentov a auditu", "Open a quick overview of progress, components and audit activity")}
               className="p-2 text-slate-600 hover:bg-slate-100 rounded-md"
             >
               <PanelRight size={20} />
@@ -609,7 +610,7 @@ function AnalysisLayoutInner() {
 
         {/* Right Info Panel */}
         <section 
-          id="analysis-context-panel"
+          id="analysis-overview-panel"
           onMouseEnter={() => setIsRightPanelHovered(true)}
           onMouseLeave={() => setIsRightPanelHovered(false)}
           className={`
@@ -624,7 +625,15 @@ function AnalysisLayoutInner() {
             {/* Right Panel Header */}
             <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/50">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">{t("Kontext a prepojenia", "Context & Trace")}</span>
+                <span
+                  className="text-xs font-bold text-slate-800 uppercase tracking-wider cursor-help"
+                  title={t(
+                    "Rýchly prehľad priebehu ASVS, prepojených komponentov a posledných udalostí. Na počítači sa panel otvorí pri prejdení kurzorom; pripnutím zostane otvorený.",
+                    "A quick view of ASVS progress, linked components and recent activity. On desktop, hover to open the panel or pin it to keep it open."
+                  )}
+                >
+                  {t("Prehľad analýzy", "Analysis overview")}
+                </span>
                 <span className="px-1.5 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-bold rounded">
                   {isHistorical ? `v${viewingVersion}` : `v${currentWorkingVersion}`}
                 </span>
@@ -633,12 +642,12 @@ function AnalysisLayoutInner() {
                 {/* Desktop Lock Toggle */}
                 <button
                   onClick={toggleRightPanelLock}
-                  aria-label={isRightPanelLocked ? t("Odomknúť kontextový panel", "Unlock context panel") : t("Pripnúť kontextový panel", "Pin context panel")}
+                  aria-label={isRightPanelLocked ? t("Odomknúť panel Prehľad analýzy", "Unlock analysis overview panel") : t("Pripnúť panel Prehľad analýzy", "Pin analysis overview panel")}
                   aria-pressed={isRightPanelLocked}
                   className={`hidden lg:flex p-1.5 rounded hover:bg-slate-200 transition-colors ${
                     isRightPanelLocked ? 'text-blue-600 bg-blue-50' : 'text-slate-400'
                   }`}
-                  title={isRightPanelLocked ? t("Odomknúť panel", "Unlock Sidebar") : t("Pripnúť panel", "Lock Sidebar Open")}
+                  title={isRightPanelLocked ? t("Odomknúť panel", "Unpin panel") : t("Pripnúť panel a ponechať ho otvorený", "Pin panel open")}
                 >
                   {isRightPanelLocked ? <Pin size={16} /> : <PinOff size={16} />}
                 </button>
