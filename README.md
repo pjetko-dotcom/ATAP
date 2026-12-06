@@ -145,6 +145,13 @@ Podrobnosti o vývoji a aktuálnych príkazoch nájdete v
 
 ## 🛡️ Kľúčové Funkcie Platformy
 
+### Verzia 1.4.2
+
+Manažérsky report dopĺňa účel systému, klasifikáciu údajov, najviac tri
+prioritné otvorené hrozby s evidovanými opatreniami a odporúčané ďalšie kroky.
+Neoverené automatické návrhy sú označené a technický prehľad tvorí prílohu.
+Hranice hodnotenia, zodpovednosti a termíny treba spravovať mimo aplikácie.
+
 ### Verzia 1.4.1
 
 Panel „Prehľad analýzy“ poskytuje rýchly prístup k ASVS pokrytiu, prepojeniam

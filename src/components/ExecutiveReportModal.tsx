@@ -10,7 +10,7 @@ import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Printer, X, FileText } from "lucide-react";
 import { ASVS_VERSION, asvsChapters, type ASVSRequirement } from "../data/asvsData";
-import { getExecutiveCoverage, getExecutiveReportData } from "../utils/executiveReport";
+import { getExecutiveCoverage, getExecutiveReportData, type ReportThreat } from "../utils/executiveReport";
 import { reportText, type ReportLanguage } from "../utils/reportLanguage";
 
 interface ExecutiveReportModalProps {
@@ -29,6 +29,44 @@ interface ExecutiveReportGapsProps {
   gaps: readonly (Pick<ASVSRequirement, "id" | "title" | "description" | "notes"> & { status: string })[];
   total: number;
   language: ReportLanguage;
+}
+
+export function ExecutiveReportPriorities({ threats, total, language }: {
+  threats: readonly ReportThreat[];
+  total: number;
+  language: ReportLanguage;
+}) {
+  const t = (sk: string, en: string) => reportText(language, sk, en);
+  const riskLabels: Record<ReportThreat["risk"], string> = {
+    Critical: t("Kritické", "Critical"), High: t("Vysoké", "High"),
+    Medium: t("Stredné", "Medium"), Low: t("Nízke", "Low"), "Very Low": t("Veľmi nízke", "Very low"),
+  };
+  return (
+    <section className="mb-6 print:mb-3">
+      <h3 className="text-sm font-bold text-slate-900 mb-2">{t("Prioritné otvorené riziká", "Priority open risks")}</h3>
+      <p className="text-xs text-slate-600 mb-3 print:mb-1">
+        {t(`Zobrazené ${threats.length} z ${total} otvorených hrozieb, podľa uloženej úrovne rizika a ID.`, `Showing ${threats.length} of ${total} open threats, ordered by recorded risk level and ID.`)}
+        {" "}{t("Poradie a opatrenia vyžadujú odborné posúdenie.", "Priorities and treatments require expert review.")}
+      </p>
+      {threats.length === 0 ? (
+        <p className="rounded-lg border border-slate-200 p-3 text-xs text-slate-700">
+          {t("V registri nie sú otvorené hrozby. Neznamená to, že žiadne riziká neexistujú alebo že hodnotenie je úplné.", "There are no open threats in the register. This does not mean there are no risks or that the assessment is complete.")}
+        </p>
+      ) : (
+        <ol className="space-y-2 print:space-y-1">
+          {threats.map((threat, index) => (
+            <li key={`${threat.id}:${index}`} className="rounded-lg border border-slate-200 p-3 text-xs text-slate-700 print:break-inside-avoid print:p-2">
+              <p className="font-bold text-slate-900 break-words">
+                {threat.id || t("ID neuvedené", "ID not provided")} · {threat.title || t("Názov neuvedený", "Title not provided")} · {t("Riziko", "Risk")}: {riskLabels[threat.risk]}
+              </p>
+              {threat.needsReview && <p className="mt-1 font-semibold text-amber-800">{t("Automatický návrh čaká na kontrolu; nejde o potvrdenú zraniteľnosť.", "Automatic suggestion awaiting review; not a confirmed vulnerability.")}</p>}
+              <p className="mt-1 whitespace-pre-wrap break-words"><strong>{t("Zaznamenané opatrenie:", "Recorded treatment:")}</strong> {threat.mitigation || t("Neuvedené; potrebné doplniť.", "Not recorded; needs to be defined.")}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
 }
 
 export function ExecutiveReportGaps({ gaps, total, language }: ExecutiveReportGapsProps) {
@@ -119,7 +157,7 @@ export function ExecutiveReportModal({
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4">
         <div role="dialog" aria-modal="true" aria-labelledby="report-error-title" className="max-w-lg rounded-xl bg-white p-6 shadow-xl">
           <h2 id="report-error-title" className="font-bold text-slate-900">{t("Report sa nepodarilo načítať", "Could not load the report")}</h2>
-          <p role="alert" className="mt-3 text-sm text-slate-700">{t("Údaje ASVS alebo hrozieb sú nedostupné alebo poškodené. Skontrolujte pracovný priestor a skúste to znova.", "ASVS or threat data is unavailable or invalid. Check the workspace and try again.")}</p>
+          <p role="alert" className="mt-3 text-sm text-slate-700">{t("Údaje ASVS, hrozieb alebo kontextu sú nedostupné alebo poškodené. Skontrolujte pracovný priestor a skúste to znova.", "ASVS, threat or context data is unavailable or invalid. Check the workspace and try again.")}</p>
           <button onClick={onClose} className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm text-white">{t("Zavrieť", "Close")}</button>
         </div>
       </div>, document.body
@@ -170,6 +208,7 @@ export function ExecutiveReportModal({
       onClick={onClose}
     >
       <style>{`@media print {
+        @page { margin: 15mm; }
         html, body { height: auto !important; overflow: visible !important; }
         body > :not(#executive-report-print-root) { display: none !important; }
       }`}</style>
@@ -216,7 +255,7 @@ export function ExecutiveReportModal({
         <div className="p-8 sm:p-12 overflow-y-auto flex-1 bg-white text-slate-800 print:p-0 print:overflow-visible custom-scrollbar">
           
           {/* Document Header */}
-          <div className="border-b-2 border-slate-900 pb-6 mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="border-b-2 border-slate-900 pb-6 mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 print:pb-3 print:mb-4">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                 AVERT · Application Security Assessment Platform
@@ -250,13 +289,13 @@ export function ExecutiveReportModal({
           </div>
 
           {/* Section 1: Executive Summary & KPIs */}
-          <div className="mb-8">
+          <div className="mb-8 print:mb-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
               {t("1. Manažérske zhrnutie & Kľúčové ukazovatele", "1. Executive summary & key indicators")}
             </h2>
             
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 print:mb-2">
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 print:p-2">
                 <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">{t("Vážené pokrytie ASVS", "Weighted ASVS coverage")}</span>
                 <p className="text-2xl font-extrabold mt-1 text-slate-800">
                   {coverage.score === null ? "—" : `${coverage.score}%`}
@@ -264,7 +303,7 @@ export function ExecutiveReportModal({
                 <span className="text-xs text-slate-500">{t("Partial = 0,5; Pending a N/A sú vylúčené", "Partial = 0.5; Pending and N/A excluded")} · {coverage.evaluated} {t("vyhodnotených", "evaluated")}</span>
               </div>
 
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 print:p-2">
                 <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">{t("Splnené kontroly", "Implemented controls")}</span>
                 <p className="text-2xl font-extrabold text-emerald-600 mt-1">
                   {implemented.length} <span className="text-xs font-normal text-slate-400">/ {totalScoped}</span>
@@ -272,7 +311,7 @@ export function ExecutiveReportModal({
                 <span className="text-[10px] text-slate-400">{na.length} {t("vylúčených", "excluded")} (N/A)</span>
               </div>
 
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 print:p-2">
                 <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">{t("Nedostatky ASVS", "ASVS gaps")}</span>
                 <p className="text-2xl font-extrabold text-red-600 mt-1">
                   {missing.length + partial.length}
@@ -280,7 +319,7 @@ export function ExecutiveReportModal({
                 <span className="text-[10px] text-slate-400">{missing.length} {t("chýba", "missing")}, {partial.length} {t("čiastočne", "partial")}</span>
               </div>
 
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 print:p-2">
                 <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">{t("STRIDE hrozby", "STRIDE threats")}</span>
                 <p className="text-2xl font-extrabold text-purple-600 mt-1">
                   {threatSummary.open} <span className="text-xs font-normal text-slate-400">{t("otvorených", "open")}</span>
@@ -289,21 +328,37 @@ export function ExecutiveReportModal({
               </div>
             </div>
 
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 leading-relaxed">
+            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 leading-relaxed print:p-2">
               <p>{t(`V rozsahu ${targetLevelLabel} je ${totalScoped} požiadaviek: ${implemented.length} označených ako implementované, ${missing.length} chýbajúcich, ${partial.length} čiastočných, ${na.length} N/A a ${coverage.pending} nevyhodnotených.`, `In scope ${targetLevelLabel}: ${totalScoped} requirements, including ${implemented.length} marked implemented, ${missing.length} missing, ${partial.length} partial, ${na.length} N/A and ${coverage.pending} pending.`)}</p>
-              <p className="mt-2">{t("Report používa aktuálne uložené údaje pracovnej verzie, nie zvolený archívny snapshot. Počty nedostatkov ASVS nezohľadňujú stav v registri zistení. Výstup nie je certifikáciou ani oficiálnym potvrdením OWASP.", "This report uses the current saved working data, not the selected archived snapshot. ASVS gap counts do not reflect finding register status. This output is not certification or official OWASP confirmation.")}</p>
-              {data.defaultCount > 0 && <p className="mt-2 font-semibold">{t(`Pre ${data.defaultCount} požiadaviek v rozsahu nebol uložený stav; použitý je predvolený stav ASVS pracovného priestoru (N/A), nie výsledok overenia.`, `${data.defaultCount} in-scope requirements have no saved status; the ASVS workspace default (N/A) is used, not a verification result.`)}</p>}
+              <p className="mt-2 whitespace-pre-wrap break-words"><strong>{t("Účel systému:", "System purpose:")}</strong> {data.context?.businessPurpose || t("Neuvedený v uloženom kontexte.", "Not provided in the saved context.")}</p>
+              <p className="mt-2"><strong>{t("Klasifikácia údajov:", "Data classification:")}</strong> {data.context?.dataClassification || t("Neuvedená.", "Not provided.")} {t("Hranice hodnotenia a vylúčenia treba samostatne overiť a zdokumentovať.", "Assessment boundaries and exclusions must be separately verified and documented.")}</p>
+              {data.defaultCount > 0 && <p className="mt-2 font-semibold">{t(`Pre ${data.defaultCount} požiadaviek v rozsahu nebol uložený stav; použitý je predvolený stav pracovného priestoru (Pending), nie výsledok overenia.`, `${data.defaultCount} in-scope requirements have no saved status; the workspace default (Pending) is used, not a verification result.`)}</p>}
               {data.usesDemoThreats && <p className="mt-2 font-semibold">{t("Register hrozieb používa predvolené ukážkové údaje.", "The threat register uses default demonstration data.")}</p>}
-              <p className="mt-2">{t("Texty požiadaviek ASVS sú v angličtine; používateľské údaje a poznámky sa automaticky neprekladajú.", "ASVS requirement text is in English; user data and notes are not translated automatically.")}</p>
-              <p className="mt-2">{t("Pomlčka znamená, že nie je žiadna vyhodnotená požiadavka; nejde o 0 % pokrytie.", "A dash means there are no evaluated requirements; it does not mean 0% coverage.")}</p>
+              <p className="mt-2">{t("Výstup nie je certifikáciou ani oficiálnym potvrdením OWASP.", "This output is not certification or official OWASP confirmation.")}</p>
             </div>
           </div>
 
+          <ExecutiveReportPriorities threats={data.priorityThreats} total={threatSummary.open} language={language} />
+
+          <section className="mb-8 rounded-xl border border-blue-200 bg-blue-50/40 p-4 text-xs text-slate-700 print:break-inside-avoid print:mb-3 print:p-2">
+            <h3 className="text-sm font-bold text-slate-900 mb-2">{t("Odporúčané ďalšie kroky", "Recommended next steps")}</h3>
+            <ul className="list-disc space-y-1 pl-4">
+              {threatSummary.open > 0 && <li>{t("Skontrolovať otvorené hrozby, ich riziko a navrhnuté opatrenia; overiť najmä automatické návrhy.", "Review open threats, their risk and proposed treatments, especially automatic suggestions.")}</li>}
+              {(coverage.pending > 0 || data.defaultCount > 0) && <li>{t("Doplniť chýbajúce hodnotenia ASVS a súvisiace dôkazy.", "Complete outstanding ASVS assessments and supporting evidence.")}</li>}
+              {(missing.length + partial.length > 0) && <li>{t("Posúdiť nedostatky ASVS podľa dopadu a naplánovať nápravu.", "Assess ASVS gaps by impact and plan remediation.")}</li>}
+              <li>{t("S vlastníkom systému potvrdiť hranice hodnotenia, zodpovedné osoby a termíny mimo aplikácie.", "Agree assessment boundaries, accountable owners and deadlines with the system owner outside the application.")}</li>
+            </ul>
+            <p className="mt-2">{t("Zodpovednosť a termíny pre jednotlivé opatrenia register hrozieb neeviduje; tento report ich neurčuje ani nesleduje.", "The threat register does not record an owner or deadline for individual treatments; this report does not assign or track them.")}</p>
+          </section>
+
           {/* Section 2: Chapter Breakdown */}
-          <div className="mb-8">
+          <div className="mb-8 print:break-before-page">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-              {t("2. Pokrytie po kapitolách ASVS (V1 – V17)", "2. ASVS coverage by chapter (V1 – V17)")}
+              {t("2. Technická príloha: pokrytie po kapitolách ASVS (V1 – V17)", "2. Technical appendix: ASVS coverage by chapter (V1 – V17)")}
             </h2>
+            <p className="mb-3 text-xs text-slate-600">
+              {t("Report používa aktuálne uložené údaje pracovnej verzie, nie archívny snapshot. Počty nedostatkov ASVS nezohľadňujú stav v registri zistení. Pomlčka znamená, že žiadna požiadavka nebola vyhodnotená, nie 0 % pokrytie. Texty ASVS sú v angličtine; používateľské údaje sa neprekladajú.", "This report uses current saved working data, not an archived snapshot. ASVS gap counts do not reflect finding register status. A dash means no requirements were evaluated, not 0% coverage. ASVS text is in English; user data is not translated.")}
+            </p>
 
             <div className="space-y-2">
               {chapterStats.map(stat => (

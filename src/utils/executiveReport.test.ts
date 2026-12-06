@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ExecutiveReportGaps } from "../components/ExecutiveReportModal";
+import { ExecutiveReportGaps, ExecutiveReportPriorities } from "../components/ExecutiveReportModal";
 import { asvsRequirements } from "../data/asvsData";
 import { calculateAsvsCoverage } from "./asvsMetrics";
 import { getExecutiveCoverage, getExecutiveReportData } from "./executiveReport";
@@ -59,6 +59,42 @@ test("discloses workspace defaults and demo threats rather than treating them as
   assert.equal(emptyThreats.threatSummary.total, 0);
 });
 
+test("selects only the three highest open risks with recorded treatments and review state", () => {
+  const report = getExecutiveReportData(storage({
+    atap_context_a: JSON.stringify({ businessPurpose: "Payments", dataClassification: "Confidential" }),
+    atap_threats_a: JSON.stringify([
+      { id: "TR-1", title: "Medium", status: "Open", risk: "Medium", mitigation: "Mitigate" },
+      { id: "TR-2", title: "Closed", status: "Mitigated", risk: "Critical", mitigation: "Done" },
+      { id: "TR-4", title: "High", status: "Open", risk: "High", mitigation: "Review" },
+      { id: "TR-3", title: "High suggestion", status: "Open", risk: "High", mitigation: "", architectureFlowId: "f", architectureReviewed: false },
+      { id: "TR-5", title: "Critical", status: "Open", risk: "Critical", mitigation: "Reduce" },
+    ]),
+  }), "a", 2);
+  assert.deepEqual(report.context, { businessPurpose: "Payments", dataClassification: "Confidential" });
+  assert.equal(report.threatSummary.open, 4);
+  assert.deepEqual(report.priorityThreats.map(threat => threat.id), ["TR-5", "TR-3", "TR-4"]);
+  assert.equal(report.priorityThreats[1].needsReview, true);
+  assert.equal(report.priorityThreats[0].mitigation, "Reduce");
+  assert.equal(report.priorityThreats[2].needsReview, false);
+});
+
+test("priority report describes empty and incomplete data in both languages", () => {
+  const empty = getExecutiveReportData(storage({ atap_threats_a: "[]" }), "a", 2);
+  assert.equal(empty.context, null);
+  for (const language of ["sk", "en"] as const) {
+    const markup = renderToStaticMarkup(createElement(ExecutiveReportPriorities, { threats: [], total: 0, language }));
+    assert.ok(markup.includes(language === "sk" ? "Neznamená to" : "This does not mean"));
+  }
+  const incomplete = getExecutiveReportData(storage({
+    atap_threats_a: JSON.stringify([{ status: "Open", risk: "High", architectureFlowId: "f" }]),
+  }), "a", 2);
+  const markup = renderToStaticMarkup(createElement(ExecutiveReportPriorities, { threats: incomplete.priorityThreats, total: 1, language: "sk" }));
+  assert.ok(markup.includes("ID neuvedené"));
+  assert.ok(markup.includes("Názov neuvedený"));
+  assert.ok(markup.includes("Neuvedené; potrebné doplniť."));
+  assert.ok(markup.includes("Automatický návrh čaká na kontrolu"));
+});
+
 test("rejects malformed or unavailable stored inputs rather than producing a misleading report", () => {
   for (const values of [
     { atap_asvs_v5_a: "{" },
@@ -66,6 +102,8 @@ test("rejects malformed or unavailable stored inputs rather than producing a mis
     { atap_asvs_v5_a: JSON.stringify([{ id: "V1.1.1" }, { id: "V1.1.1" }]) },
     { atap_threats_a: "{}" },
     { atap_threats_a: JSON.stringify([{ status: "Open", risk: "unknown" }]) },
+    { atap_threats_a: JSON.stringify([{ status: "Open", risk: "High", mitigation: 123 }]) },
+    { atap_context_a: JSON.stringify({ businessPurpose: ["invalid"] }) },
     { atap_asvs_target_level_a: "4" },
   ]) {
     assert.throws(() => getExecutiveReportData(storage(values), "a", 2));

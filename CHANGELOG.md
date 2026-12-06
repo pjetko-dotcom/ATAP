@@ -3,6 +3,19 @@
 Zmeny sú zoradené od najnovšej verzie. Priebežné zmeny sa zaznamenávajú do
 sekcie **Nevydané** a pri vydaní sa presunú pod číslo príslušnej verzie.
 
+## Nevydané
+
+## 1.4.2 — 2026-12-06
+
+- Manažérsky report dopĺňa kontext, prioritné otvorené riziká so zaznamenanými
+  opatreniami a ďalšie kroky; technický prehľad tvorí prílohu. Zodpovednosti a
+  termíny pre opatrenia treba evidovať mimo aplikácie.
+- Zobrazené sú najviac tri otvorené hrozby podľa evidovaného rizika a ID.
+  Neoverené automatické návrhy sú označené a poradie aj opatrenia vyžadujú
+  odborné posúdenie; chýbajúce údaje report priznáva.
+- Spresnená tlačová úprava, dvojjazyčná príručka a testy výberu rizík.
+  Dlhý používateľský text môže manažérske zhrnutie rozšíriť na viac strán.
+
 ## 1.4.1 — 2026-12-06
 
 - Panel „Prehľad analýzy“ jasnejšie pomenúva priebeh overovania, prepojenia
@@ -10,8 +23,6 @@ sekcie **Nevydané** a pri vydaní sa presunú pod číslo príslušnej verzie.
   príručke.
 - Príručka dokumentuje porovnávanie verzií, výber základného a porovnávaného
   stavu, dostupné rozdiely a obmedzenia neúplných snapshotov.
-
-## Nevydané
 
 ## 1.4.0 — 2026-12-05
 

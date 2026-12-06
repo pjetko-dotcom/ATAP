@@ -3,7 +3,16 @@ import { calculateAsvsCoverage } from "./asvsMetrics";
 import { getInitialThreatsForAnalysis, summarizeThreats, type Threat } from "./threatModel";
 
 type ReportRequirement = Omit<ASVSRequirement, "status"> & { status: ASVSRequirement["status"] | "Pending" };
-type ReportThreat = Pick<Threat, "status" | "risk">;
+export type ReportThreat = Pick<Threat, "status" | "risk"> & {
+  id: string;
+  title: string;
+  mitigation: string;
+  needsReview: boolean;
+};
+
+type ReportContext = { businessPurpose: string; dataClassification: string };
+type ReportThreatSource = Pick<Threat, "status" | "risk"> &
+  Partial<Pick<Threat, "id" | "title" | "mitigation" | "architectureFlowId" | "architectureReviewed">>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -36,14 +45,36 @@ function loadRequirements(raw: string | null): { requirements: ReportRequirement
 }
 
 function loadThreats(raw: string | null, analysisId: string): ReportThreat[] {
-  if (!raw) return getInitialThreatsForAnalysis(analysisId);
-  const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed) || !parsed.every(item =>
+  const parsed: unknown = raw === null ? getInitialThreatsForAnalysis(analysisId) : JSON.parse(raw);
+  if (!Array.isArray(parsed) || !parsed.every((item: unknown): item is ReportThreatSource =>
     isRecord(item) &&
     typeof item.status === "string" && ["Open", "Mitigated", "Remediated", "Accepted"].includes(item.status) &&
-    typeof item.risk === "string" && ["Very Low", "Low", "Medium", "High", "Critical"].includes(item.risk)
+    typeof item.risk === "string" && ["Very Low", "Low", "Medium", "High", "Critical"].includes(item.risk) &&
+    ["id", "title", "mitigation", "architectureFlowId"].every(key => item[key] == null || typeof item[key] === "string") &&
+    (item.architectureReviewed == null || typeof item.architectureReviewed === "boolean")
   )) throw new Error("Invalid threat data");
-  return parsed as ReportThreat[];
+  return parsed.map(item => ({
+    id: item.id?.trim() || "",
+    title: item.title?.trim() || "",
+    mitigation: item.mitigation?.trim() || "",
+    status: item.status,
+    risk: item.risk,
+    needsReview: !!item.architectureFlowId && item.architectureReviewed !== true,
+  }));
+}
+
+function loadContext(raw: string | null): ReportContext | null {
+  if (raw === null) return null;
+  const parsed: unknown = JSON.parse(raw);
+  if (!isRecord(parsed) ||
+      (parsed.businessPurpose != null && typeof parsed.businessPurpose !== "string") ||
+      (parsed.dataClassification != null && typeof parsed.dataClassification !== "string")) {
+    throw new Error("Invalid context data");
+  }
+  return {
+    businessPurpose: typeof parsed.businessPurpose === "string" ? parsed.businessPurpose.trim() : "",
+    dataClassification: typeof parsed.dataClassification === "string" ? parsed.dataClassification.trim() : "",
+  };
 }
 
 export function getExecutiveReportData(storage: Pick<Storage, "getItem">, analysisId: string, asvsLevel: string | number) {
@@ -58,9 +89,14 @@ export function getExecutiveReportData(storage: Pick<Storage, "getItem">, analys
   }
   const scoped = reqs.filter(r => targetLevel === "all" || r.level <= targetLevel);
   const rawThreats = storage.getItem(`atap_threats_${analysisId}`);
-  const threatSummary = summarizeThreats(loadThreats(rawThreats, analysisId));
+  const threats = loadThreats(rawThreats, analysisId);
+  const riskOrder: Record<Threat["risk"], number> = { Critical: 0, High: 1, Medium: 2, Low: 3, "Very Low": 4 };
+  const priorityThreats = threats.filter(threat => threat.status === "Open")
+    .sort((a, b) => riskOrder[a.risk] - riskOrder[b.risk] || a.id.localeCompare(b.id, undefined, { numeric: true }))
+    .slice(0, 3);
   return {
-    targetLevel, scoped, threatSummary,
+    targetLevel, scoped, threatSummary: summarizeThreats(threats), priorityThreats,
+    context: loadContext(storage.getItem(`atap_context_${analysisId}`)),
     defaultCount: scoped.filter(r => defaultIds.has(r.id)).length,
     usesDemoThreats: rawThreats === null && analysisId === "1",
   };

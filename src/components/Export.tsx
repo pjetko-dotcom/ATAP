@@ -149,7 +149,7 @@ export function Export() {
             </span>
             <h2 className="text-lg font-bold">{t("Report hodnotenia OWASP ASVS (Tlač / PDF)", "OWASP ASVS assessment report (Print / PDF)")}</h2>
             <p className="text-xs text-blue-100 max-w-xl">
-              {t("Pre manažérov: pokrytie ASVS, vybrané nedostatky a počty otvorených hrozieb. V náhľade použite tlač a zvoľte uloženie do PDF. Filtre tabuľkového exportu nižšie naň neplatia. Nie je to certifikácia OWASP.", "For managers: ASVS coverage, selected gaps and counts of open threats. In the preview, print and choose to save as PDF. The spreadsheet filters below do not apply. This is not an OWASP certification.")}
+              {t("Pre manažérov: súhrn hodnotenia, prioritné otvorené riziká a odporúčané kroky; technické detaily sú v prílohe. V náhľade použite tlač a zvoľte uloženie do PDF. Filtre tabuľkového exportu naň neplatia. Nie je to certifikácia OWASP.", "For managers: an assessment summary, priority open risks and recommended next steps; technical details follow in an appendix. In the preview, print and choose to save as PDF. Spreadsheet filters do not apply. This is not an OWASP certification.")}
             </p>
           </div>
           <button

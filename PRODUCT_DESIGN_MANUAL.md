@@ -176,6 +176,12 @@ OWASP Top 10 mapping.
   threat sheet includes the scenario description, STRIDE category, likelihood,
   impact, risk, status, ASVS references, component links, and whether a
   generated scenario was reviewed.
+- The printable report summarizes saved context, up to three open threats ordered
+  by recorded risk and ID, their recorded treatments, and suggested next steps.
+  Unreviewed generated scenarios are identified. The threat register does not
+  track treatment owners or deadlines; these and assessment boundaries must be
+  agreed and managed outside the application. Long user text may extend the
+  executive summary beyond one printed page.
 - The printable report uses the saved working-version target level, covers all
   17 ASVS chapters, and displays a dash when no controls have been evaluated
   instead of implying a measured 0%. Its selected list puts `Missing` before
