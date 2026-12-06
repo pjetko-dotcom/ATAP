@@ -5,8 +5,8 @@ sekcie **Nevydané** a pri vydaní sa presunú pod číslo príslušnej verzie.
 
 ## Nevydané
 
-- Doplnená výhrada práv k vlastným častiam AVERT a upozornenie na licencie
-  tretích strán; odstránené označenie Apache-2.0 z aplikačného súboru.
+- Doplnená dvojjazyčná výhrada práv k vlastným častiam AVERT a upozornenie na
+  licencie tretích strán; odstránené označenie Apache-2.0 z aplikačného súboru.
 - Doplnené poradie Electron a Websupport buildu, aby výsledný `dist/` obsahoval
   statický balík s `.htaccess` pripravený na nasadenie.
 
