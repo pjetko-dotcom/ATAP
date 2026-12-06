@@ -5,6 +5,9 @@ sekcie **Nevydané** a pri vydaní sa presunú pod číslo príslušnej verzie.
 
 ## Nevydané
 
+- Doplnené poradie Electron a Websupport buildu, aby výsledný `dist/` obsahoval
+  statický balík s `.htaccess` pripravený na nasadenie.
+
 ## 1.4.2 — 2026-12-06
 
 - Manažérsky report dopĺňa kontext, prioritné otvorené riziká so zaznamenanými

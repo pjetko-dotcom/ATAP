@@ -312,6 +312,8 @@ Ak chcete výstup na nahratie v `dist/`, spustite
 `npm run build:websupport -- --outDir dist --emptyOutDir`. Tento príkaz celý
 obsah `dist/` nahradí statickým balíkom pre `/avert/`; následný bežný alebo
 Electron build ho opäť prepíše, preto Websupport build spustite ako posledný.
+Electron balíčky v `release/` tým zostanú nezmenené. Na `npm run start` je
+potrebný bežný build so serverom, ktorý však `dist/` opäť prepíše.
 
 Po nasadení vyskúšajte `https://vaša-doména/avert/`, navigáciu a obnovenie
 vnorených stránok. Nadradené rewrite pravidlá existujúceho webu môžu vyžadovať

@@ -147,6 +147,31 @@ npm run electron:build
    `electron/` a vytvorí binárne súbory pre Windows podľa konfigurácie v
    `package.json`.
 
+### Poradie pre Electron a Websupport
+
+Electron build prepíše `dist/` a odstráni z neho Websupport `.htaccess`.
+Ak má byť po zostavení `dist/` pripravený na nasadenie do `/avert/`, najprv
+úspešne dokončite Electron build a až potom spustite:
+
+```powershell
+npm run build:websupport -- --outDir dist --emptyOutDir
+```
+
+Ak potrebujete iba Windows portable verziu, namiesto `npm run electron:build`
+spustite postupne:
+
+```powershell
+npm run build
+npx --no-install electron-builder --win portable
+```
+
+Websupport build spustite až po ich úspešnom dokončení.
+
+Websupport build celý obsah `dist/` nahradí statickým webovým balíkom vrátane
+`.htaccess`; neovplyvní už vytvorený Electron balíček v `release/`. Po ďalšom
+bežnom alebo Electron builde ho zopakujte. Na `npm run start` treba znovu
+spustiť bežný build, ktorý pripraví aj server.
+
 ### Bezpečnostné obmedzenia
 
 - Produkčná aplikácia povoľuje navigáciu iba na aplikačný HTML súbor. HTTPS
@@ -276,4 +301,7 @@ npm run electron:preview
 
 # 4. Finálny balíček pre Windows 11
 npm run electron:build
+
+# 5. Nakoniec obnoviť dist/ pre Websupport, ak ho chcete nasadiť
+npm run build:websupport -- --outDir dist --emptyOutDir
 ```
