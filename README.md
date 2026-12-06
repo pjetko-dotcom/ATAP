@@ -12,6 +12,18 @@ Aplikácia je navrhnutá pre duálne nasadenie: ako **moderná webová full-stac
 aplikácia**, tak aj ako **100% offline desktopová aplikácia pre Windows
 (Electron)**.
 
+## Licencia
+
+Vlastné časti AVERT sú proprietárne. Všetky práva vyhradené; na používanie je
+potrebný predchádzajúci písomný súhlas držiteľa práv. Podrobnosti sú v
+[LICENSE](./LICENSE).
+
+Licencie tretích strán tým nie sú dotknuté. Aplikácia obsahuje údaje
+[OWASP ASVS 5.0](https://github.com/OWASP/ASVS/tree/v5.0.0) podľa licencie
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); ich
+štruktúra bola prispôsobená na použitie v aplikácii. Použité knižnice majú
+vlastné licenčné podmienky.
+
 ---
 
 ## 📚 Kompletná Dokumentácia a Sprievodcovia

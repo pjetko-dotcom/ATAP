@@ -1,9 +1,4 @@
 /**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Main application entry point providing routing configuration.
  * Sets up the React Router for navigation between the Dashboard, New Analysis wizard,
  * and the specific Analysis lifecycle views.
