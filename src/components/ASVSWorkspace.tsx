@@ -53,6 +53,12 @@ import { GitBranch, Scale, Lock as LockIcon } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import { getTraceComponents, type TraceComponent } from "../utils/architectureTraceability";
 import { formatTriageReason } from "../utils/asvsTriage";
+import {
+  isVerificationMethodFilter,
+  matchesVerificationMethod,
+  verificationMethodOptions,
+  type VerificationMethodFilter,
+} from "../data/asvsVerificationMethods";
 
 const TRACE_COLOR = "bg-blue-50 text-blue-700 border border-blue-200";
 
@@ -77,6 +83,7 @@ interface ASVSViewPreferences {
   activeSectionId: string | "all";
   searchQuery: string;
   statusFilter: ASVSStatusFilter;
+  verificationFilter: VerificationMethodFilter;
 }
 
 const ASVS_VIEW_PREFERENCE_DEFAULTS: ASVSViewPreferences = {
@@ -84,6 +91,7 @@ const ASVS_VIEW_PREFERENCE_DEFAULTS: ASVSViewPreferences = {
   activeSectionId: "all",
   searchQuery: "",
   statusFilter: "all",
+  verificationFilter: "all",
 };
 
 function readASVSViewPreferences(analysisId: string | undefined): ASVSViewPreferences {
@@ -106,6 +114,7 @@ function readASVSViewPreferences(analysisId: string | undefined): ASVSViewPrefer
       activeSectionId,
       searchQuery: typeof parsed.searchQuery === "string" ? parsed.searchQuery : "",
       statusFilter: statusFilters.includes(parsed.statusFilter as ASVSStatusFilter) ? parsed.statusFilter as ASVSStatusFilter : "all",
+      verificationFilter: isVerificationMethodFilter(parsed.verificationFilter) ? parsed.verificationFilter : "all",
     };
   } catch (error) {
     console.error("Failed to load ASVS view preferences", error);
@@ -192,6 +201,7 @@ export function ASVSWorkspace() {
   const [saveResult, setSaveResult] = useState<"success" | "error" | null>(null);
   const [viewPreferenceError, setViewPreferenceError] = useState(false);
   const [statusFilter, setStatusFilter] = useState<ASVSStatusFilter>(() => readASVSViewPreferences(analysisId).statusFilter);
+  const [verificationFilter, setVerificationFilter] = useState<VerificationMethodFilter>(() => readASVSViewPreferences(analysisId).verificationFilter);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isSummaryOpen, setIsSummaryOpen] = useState(
@@ -231,6 +241,7 @@ export function ASVSWorkspace() {
     setActiveSectionId(preferences.activeSectionId);
     setSearchQuery(preferences.searchQuery);
     setStatusFilter(preferences.statusFilter);
+    setVerificationFilter(preferences.verificationFilter);
     setSelectedIds(new Set());
   }, [analysisId]);
 
@@ -272,6 +283,12 @@ export function ASVSWorkspace() {
 
   useEffect(() => {
     if (!requestedRequirement) return;
+    setVerificationFilter("all");
+    saveViewPreferences({ verificationFilter: "all" });
+  }, [requestedRequirement, analysisId]);
+
+  useEffect(() => {
+    if (!requestedRequirement) return;
     const requirement = effectiveReqs.find(item => item.id === requestedRequirement);
     const chapterId = requestedChapter || requirement?.chapterId;
     if (chapterId && asvsChapters.some(chapter => chapter.id === chapterId)) {
@@ -305,7 +322,8 @@ export function ASVSWorkspace() {
     setActiveSectionId("all");
     setSearchQuery("");
     setStatusFilter("all");
-    saveViewPreferences({ activeSectionId: "all", searchQuery: "", statusFilter: "all" });
+    setVerificationFilter("all");
+    saveViewPreferences({ activeSectionId: "all", searchQuery: "", statusFilter: "all", verificationFilter: "all" });
     setPhase("deep");
     try { localStorage.setItem(phaseKey, "deep"); } catch (error) {
       console.error("Failed to save ASVS assessment phase", error);
@@ -347,7 +365,8 @@ export function ASVSWorkspace() {
       matchesStatus = req.status === statusFilter;
     }
     
-    return matchesChapter && matchesSection && matchesSearch && matchesLevel && matchesPhaseVisibility(req) && matchesStatus;
+    return matchesChapter && matchesSection && matchesSearch && matchesLevel && matchesPhaseVisibility(req) && matchesStatus &&
+      matchesVerificationMethod(req.id, verificationFilter);
   });
   const requirementsBeforeStatusFilter = effectiveReqs.filter(req => {
     const matchesChapter = req.chapterId === activeChapterId;
@@ -358,11 +377,13 @@ export function ASVSWorkspace() {
       (req.sectionName && req.sectionName.toLowerCase().includes(searchQuery.toLowerCase())) ||
       req.description.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesLevel = matchesTargetLevel(req);
-    return matchesChapter && matchesSection && matchesSearch && matchesLevel && matchesPhaseVisibility(req);
+    return matchesChapter && matchesSection && matchesSearch && matchesLevel && matchesPhaseVisibility(req) &&
+      matchesVerificationMethod(req.id, verificationFilter);
   });
   const hasActiveViewFilters = activeSectionId !== "all" ||
     !!searchQuery.trim() ||
     statusFilter !== "all" ||
+    verificationFilter !== "all" ||
     viewLevel !== "all";
   const selectedVisibleCount = filteredRequirements.filter(req => selectedIds.has(req.id)).length;
   const selectedOutsideFiltersCount = selectedIds.size - selectedVisibleCount;
@@ -941,7 +962,7 @@ export function ASVSWorkspace() {
                     <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                       {t("Formát exportu", "Export format")} · {language.toUpperCase()}
                     </div>
-                    <p className="px-3 py-2 text-[11px] leading-relaxed text-slate-600">{t("Použije zvolenú úroveň ASVS, nie filtre kapitoly, stavu ani vyhľadávania. Jazyk sa riadi rozhraním.", "Uses the selected ASVS level, not chapter, status or search filters. Language follows the interface.")}</p>
+                    <p className="px-3 py-2 text-[11px] leading-relaxed text-slate-600">{t("Použije zvolenú úroveň ASVS, nie filtre kapitoly, stavu, metódy ani vyhľadávania. Jazyk sa riadi rozhraním.", "Uses the selected ASVS level, not chapter, status, method or search filters. Language follows the interface.")}</p>
                     <button
                       onClick={handleExportExcel}
                       className="w-full text-left px-3 py-2.5 hover:bg-emerald-50/60 flex items-start gap-2.5 text-slate-700 transition-colors cursor-pointer"
@@ -1296,6 +1317,27 @@ export function ASVSWorkspace() {
                 </button>
               </div>
 
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                {t("Metóda overenia:", "Verification method:")}
+                <select
+                  value={verificationFilter}
+                  onChange={event => {
+                    const value = event.target.value;
+                    if (!isVerificationMethodFilter(value)) {
+                      console.error(`Invalid ASVS verification method filter: ${value}`);
+                      return;
+                    }
+                    setVerificationFilter(value);
+                    saveViewPreferences({ verificationFilter: value });
+                  }}
+                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700"
+                >
+                  <option value="all">{t("Všetky metódy", "All methods")}</option>
+                  {verificationMethodOptions.map(method => <option key={method} value={method}>{method}</option>)}
+                  <option value="none">{t("Bez uvedenej metódy", "No specified method")}</option>
+                </select>
+              </label>
+
               {/* Quick Batch Section Presets */}
               <div className="hidden xl:flex items-center gap-1.5 border-l border-slate-200 pl-3">
                 <button
@@ -1419,6 +1461,7 @@ export function ASVSWorkspace() {
                   <th className="px-3 py-2.5 border-b border-slate-100 w-16">ID</th>
                   <th className="px-3 py-2.5 border-b border-slate-100 w-14 text-center">Level</th>
                   <th className="px-4 py-2.5 border-b border-slate-100 min-w-[340px] lg:min-w-[420px]">{t("Požiadavka", "Requirement")}</th>
+                  <th className="px-3 py-2.5 border-b border-slate-100 min-w-[160px]">{t("Metódy overenia", "Verification methods")}</th>
                   <th className="px-3 py-2.5 border-b border-slate-100 w-40">{t("Stav (Status)", "Status")}</th>
                   <th className="px-3 py-2.5 border-b border-slate-100 w-52 hidden md:table-cell">{t("Poznámka / Dôkaz", "Note / Evidence")}</th>
                   <th className="px-3 py-2.5 border-b border-slate-100 w-24 text-center">{t("Akcie", "Actions")}</th>
@@ -1448,7 +1491,7 @@ export function ASVSWorkspace() {
                     <React.Fragment key={req.id}>
                       {showSectionHeader && (
                         <tr className="bg-slate-100/80 border-t border-b border-slate-200">
-                          <td colSpan={7} className="px-6 py-2.5 font-bold text-xs text-slate-800">
+                          <td colSpan={8} className="px-6 py-2.5 font-bold text-xs text-slate-800">
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <span className="font-mono text-[11px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded border border-blue-200">
@@ -1494,6 +1537,7 @@ export function ASVSWorkspace() {
                             </div>
                           )}
                         </td>
+                        <td className="px-3 py-2.5"><VerificationMethods requirementId={req.id} /></td>
                         <td className="px-3 py-2.5">
                           <select 
                             aria-label={t(`Stav požiadavky ${req.id}`, `Status of requirement ${req.id}`)}
@@ -1553,7 +1597,7 @@ export function ASVSWorkspace() {
                         const guide = getVerificationGuide(req, language);
                         return (
                           <tr id={`desktop-details-${req.id}`} className="bg-slate-50/70 border-b border-slate-200 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150">
-                            <td colSpan={7} className="px-0 py-0">
+                            <td colSpan={8} className="px-0 py-0">
                               <div className="p-4 md:p-5 border-l-4 border-blue-500 mx-4 md:mx-6 my-3 bg-white shadow-xs rounded-r-lg border border-slate-200/80">
                                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                                   <div className="lg:col-span-2 space-y-4">
@@ -1699,7 +1743,7 @@ export function ASVSWorkspace() {
                 })}
                 {filteredRequirements.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-6 py-10 text-center text-slate-500 text-sm">
+                    <td colSpan={8} className="px-6 py-10 text-center text-slate-500 text-sm">
                       {t(`Nenašli sa žiadne požiadavky zodpovedajúce filtru alebo hľadanému výrazu "${searchQuery}"`, `No requirements match the filter or search term "${searchQuery}"`)}
                     </td>
                   </tr>
@@ -1755,6 +1799,7 @@ export function ASVSWorkspace() {
                             }`}>L{req.level}</span>
                           </div>
                           <p className="mt-2 text-sm leading-relaxed text-slate-800">{req.description}</p>
+                          <div className="mt-2"><VerificationMethods requirementId={req.id} /></div>
                           {req.triageReason && (
                             <p className="mt-2 rounded border border-blue-100 bg-blue-50 p-2 text-xs text-blue-800">
                               <strong>{t("Vylúčené technológiou:", "Excluded by technology:")}</strong> {formatTriageReason(req, language)}

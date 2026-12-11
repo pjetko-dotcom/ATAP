@@ -63,6 +63,15 @@ projektu. Staršie zálohy ich neobsahujú: pri prepísaní zostanú existujúce
 odpovede zachované, pri obnove ako nový projekt chýbajú. Staršie verzie
 aplikácie nemusia uložené odpovede kategorizácie obnoviť.
 
+JSON záloha obsahuje uložené ASVS stavy, poznámky, triážové odpovede a
+nastavenia zobrazenia vrátane filtra metód. Otázky a mapovanie metód sú súčasťou
+aplikácie, nie zálohy: po obnove sa použije verzia dostupná v aplikácii.
+Pôvodný Excelový zošit záloha neobsahuje. Pri migrácii starších ASVS dát sa
+môžu triážové odpovede vymazať a niektoré N/A vrátiť na posúdenie; záloha
+nemôže obnoviť odpovede, ktoré v čase jej vytvorenia neboli uložené.
+Obnovu možno vykonať ako nový projekt alebo prepísať projekt so zhodným ID;
+kompletný archív v oboch režimoch obnoví aj podporované nastavenia aplikácie.
+
 V repozitári sú pripravené podrobné sprievodcovské dokumenty:
 
 - **[🖥️ Návod na Build Electron aplikácie pre Windows 11 (BUILD_ELECTRON.md)](./BUILD_ELECTRON.md)**:
@@ -111,6 +120,8 @@ V repozitári sú pripravené podrobné sprievodcovské dokumenty:
 > **Požiadavka na prostredie** (zdroj pravdy: `engines` v `package.json`):
 >
 > - **Host / Build / Dev:** Node.js `>= 22.12.0` a npm `>= 10.0.0`.
+>   Na Windows boli lint, testy a bežný build overené s Node.js `26.15.0` LTS
+>   a npm `12.2.1`; odporúčame používať aktuálne bezpečnostné vydanie LTS.
 > - **Desktop Runtime:** Electron 45 obsahuje vlastný Node.js runtime. Koncový
 >   používateľ vo Windows 11 nepotrebuje Node.js.
 
@@ -156,6 +167,14 @@ Podrobnosti o vývoji a aktuálnych príkazoch nájdete v
 ---
 
 ## 🛡️ Kľúčové Funkcie Platformy
+
+### Verzia 1.5.0
+
+Aktualizované závislosti vrátane Electronu a Vite. ExcelJS používa opravený
+`unzipper` a Electron builder pri priamom použití novší `tar`. Zostávajúce
+upozornenia sú uvedené v bezpečnostnom profile. ASVS metódy sú viditeľné
+v tabuľke aj mobilných kartách; filter zahŕňa primárnu aj sekundárnu metódu,
+ale neobmedzuje export.
 
 ### Verzia 1.4.4
 
@@ -374,13 +393,17 @@ cesty buildu a routovania.
 
 ## 🔒 Bezpečnostný Profil
 
-- `npm audit` k 5. 12. 2026 stále hlási zraniteľnosti v nepriamych závislostiach
-  `tar` a `glob`. `tar` používa zostavovanie Electronu; opravená hlavná verzia
-  mení API používané nástrojmi. `glob` je aj v závislostiach ExcelJS a nemá
-  dostupnú kompatibilnú opravu v používanom strome. Nevynucujte nekompatibilné
-  verzie iba na odstránenie upozornenia; sledujte aktualizácie dodávateľov a
-  audit pred vydaním zopakujte. Zostavovanie pracujúce s nedôveryhodnými
-  archívmi izolujte od citlivých údajov.
+- `npm audit` k 11. 12. 2026 hlási 16 zasiahnutých balíkov: 14 moderate a
+  2 high; produkčný strom obsahuje 5 moderate a žiadny high. Ide o nepriame
+  závislosti `glob` a `tar` a ich závislé balíky, nie o potvrdené zneužiteľné
+  chyby aplikácie. Opravený `unzipper` je nastavený pre ExcelJS. Electron builder
+  priamo používa `tar` 8, no jeho `node-gyp` potrebuje staršie streamové API
+  `tar` 7. Novší `node-gyp` vyžaduje vyššie verzie Node.js a nie je podporovaný
+  súčasným rozsahom `@electron/rebuild`. Novší `glob` nie je kompatibilný so
+  staršími volajúcimi. Override
+  vyžadujú pri aktualizácii opakované testovanie; overený bol Windows build,
+  nie zostavenie pre macOS alebo Linux. Audit pred vydaním zopakujte a pri práci
+  s nedôveryhodnými archívmi izolujte build od citlivých údajov.
 - Express server štandardne počúva na `0.0.0.0:3000` (`HOST` a `PORT` možno
   nastaviť). API nie je autentifikované; pre lokálne použitie nastavte
   `HOST=127.0.0.1` a API nevystavujte do nedôveryhodnej siete.

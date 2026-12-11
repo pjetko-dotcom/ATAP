@@ -1,5 +1,19 @@
 // Verification recommendations from the supplied ASVS 5.0.0 workbook, sheet List.
-export type VerificationMethod = "SAST" | "DAST" | "Documentation" | "Configuration" | "Pentest" | "SCA" | "Performance test";
+export const verificationMethodOptions = ["SAST", "DAST", "Documentation", "Configuration", "Pentest", "SCA", "Performance test"] as const;
+export type VerificationMethod = typeof verificationMethodOptions[number];
+export type VerificationMethodFilter = VerificationMethod | "all" | "none";
+
+export function isVerificationMethodFilter(value: unknown): value is VerificationMethodFilter {
+  return value === "all" || value === "none" ||
+    (typeof value === "string" && verificationMethodOptions.some(method => method === value));
+}
+
+export function matchesVerificationMethod(requirementId: string, filter: VerificationMethodFilter): boolean {
+  if (filter === "all") return true;
+  const methods = asvsVerificationMethods[requirementId];
+  if (filter === "none") return !methods || methods.every(method => method === null);
+  return methods?.includes(filter) ?? false;
+}
 
 export const asvsVerificationMethods: Readonly<Record<string, readonly [VerificationMethod | null, VerificationMethod | null]>> = {
   "V1.1.1": ["SAST", "DAST"],

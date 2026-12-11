@@ -14,6 +14,10 @@ Pred spustením build procesu nainštalujte nástroje uvedené nižšie.
 
 - **Požiadavka projektu:** Node.js `>= 22.12.0` a npm `>= 10.0.0` (zdroj pravdy:
   `engines` v `package.json`).
+- **Odporúčanie:** používajte aktuálne bezpečnostné vydanie Node.js LTS. Na
+  Windows boli lint, testy a bežný build overené s Node.js `26.15.0` a npm
+  `12.2.1`; tým sa nemenia minimálne požiadavky projektu. Electron balík
+  treba po zmene build prostredia overiť samostatne.
 - **Rozdiel medzi build a desktop runtime:**
 
   > Node.js na vývojárskom počítači sa používa na nástroje, build a Express

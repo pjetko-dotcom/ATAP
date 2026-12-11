@@ -5,6 +5,21 @@ sekcie **Nevydané** a pri vydaní sa presunú pod číslo príslušnej verzie.
 
 ## Nevydané
 
+## 1.5.0 — 2026-12-11
+
+- Metódy overenia ASVS sú viditeľné priamo v tabuľke aj mobilných kartách;
+  filter vyhľadáva primárnu aj sekundárnu metódu a umožňuje zobraziť
+  požiadavky bez metódy. Filter nemení export.
+- Príručka spresňuje obnovu triážových odpovedí a rozdiel medzi projektovou
+  zálohou a metódami ASVS dodávanými s aplikáciou.
+- Aktualizované Electron, Vite, Lucide a vývojové závislosti. ExcelJS používa
+  opravený `unzipper`; pre priame použitie v Electron builderi je nastavený
+  novší `tar`. Overený je export, streamové čítanie Excelu aj Windows build.
+- V `node-gyp` zostáva starší `tar` kvôli kompatibilite streamového API;
+  zostávajúce upozornenia `npm audit` pre `tar` a `glob` sú popísané v README.
+- Lint, testy a bežný build overené na Windows s Node.js 26.15.0 LTS a npm
+  12.2.1; minimálne požiadavky projektu sa nemenia.
+
 ## 1.4.4 — 2026-12-11
 
 - Doplnené primárne a sekundárne metódy overenia ASVS podľa dodaného zošita,

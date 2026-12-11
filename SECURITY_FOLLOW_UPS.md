@@ -2,6 +2,16 @@
 
 ## Implementované v aktuálnej iterácii
 
+### Verzia 1.5.0
+
+- Aktualizované priame závislosti, `unzipper` pre ExcelJS a priame použitie
+  `tar` v Electron builderi. Starší `tar` zostáva v `node-gyp` kvôli
+  streamovému API; zvyšné nálezy a rozsah testovania uvádza bezpečnostný profil
+  v README.
+- Na Windows overené lint, 81 testov a bežný build s Node.js `26.15.0` LTS
+  a npm `12.2.1`. Táto aktualizácia hostiteľa nemení Node.js pribalený
+  v Electrone ani neodstraňuje upozornenia npm závislostí.
+
 ### Verzia 1.4.0
 
 - Aktualizované Electron, Vite a vybrané závislosti; odstránený kritický nález v

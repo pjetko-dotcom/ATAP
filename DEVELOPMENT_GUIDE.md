@@ -13,6 +13,9 @@ Electron packaging see [BUILD_ELECTRON.md](./BUILD_ELECTRON.md).
 Use the Node.js and npm versions declared in [`package.json`](./package.json):
 Node.js `>=22.12.0` and npm `>=10.0.0`. Electron is a development/build
 dependency and is packaged with the desktop app.
+On Windows, lint, tests and the standard build were verified with Node.js
+`26.15.0` LTS and npm `12.2.1`. Prefer a current security-patched LTS release;
+this tested combination does not change the minimum versions above.
 
 ## Start from a fresh clone
 

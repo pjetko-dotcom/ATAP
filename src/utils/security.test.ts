@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { Readable } from "node:stream";
 import { after, afterEach, beforeEach, test } from "node:test";
 import { MAX_BACKUP_SIZE, restoreBackup, validateBackup } from "./backupRestore";
 import { sanitizeCsvCell } from "./csv";
@@ -25,7 +26,7 @@ import { getCurrentUserName, parseActivityLogs, setCurrentUserName } from "./act
 import { asvsChapters, asvsRequirements, asvsTriageQuestions } from "../data/asvsData";
 import { applyTriageAnswers, migrateAsvsRequirements, migrateStoredAsvsWorkspaces } from "./asvsTriage";
 import { englishTriageQuestions } from "../data/asvsTriageEnglish";
-import { asvsVerificationMethods } from "../data/asvsVerificationMethods";
+import { asvsVerificationMethods, isVerificationMethodFilter, matchesVerificationMethod } from "../data/asvsVerificationMethods";
 import { guideChapterDescriptions, guideTopics } from "../data/userGuide";
 import { AnalysisVersionSnapshot } from "../types/versioning";
 import FileSaver from "file-saver";
@@ -268,6 +269,35 @@ test("verification method details display both workbook values or mark them unsp
   assert.match(render("V1.1.1"), /SAST/);
   assert.match(render("V1.1.1"), /DAST/);
   assert.equal((render("V12.2.1").match(/Neuvedená/g) || []).length, 2);
+});
+
+test("verification method filter matches primary, secondary and unspecified methods", () => {
+  assert.equal(matchesVerificationMethod("V1.1.1", "SAST"), true);
+  assert.equal(matchesVerificationMethod("V1.1.1", "DAST"), true);
+  assert.equal(matchesVerificationMethod("V1.1.1", "Pentest"), false);
+  assert.equal(matchesVerificationMethod("V1.4.1", "none"), false);
+  assert.equal(matchesVerificationMethod("V12.2.1", "none"), true);
+  assert.equal(matchesVerificationMethod("V17.2.5", "none"), true);
+  assert.equal(matchesVerificationMethod("V12.2.1", "SAST"), false);
+  assert.equal(matchesVerificationMethod("V12.2.1", "all"), true);
+  assert.equal(matchesVerificationMethod("V13.1.2", "Performance test"), true);
+  assert.equal(isVerificationMethodFilter("Performance test"), true);
+  assert.equal(isVerificationMethodFilter("unknown"), false);
+});
+
+test("ExcelJS streaming reader processes a generated workbook with the upgraded unzipper", async () => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.addWorksheet("Requirements").addRow(["V1.1.1", "SAST"]);
+  const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+  const reader = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from([buffer]), {
+    worksheets: "emit",
+    sharedStrings: "cache",
+  });
+  const rows: unknown[][] = [];
+  for await (const worksheet of reader) {
+    for await (const row of worksheet) rows.push([row.getCell(1).value, row.getCell(2).value]);
+  }
+  assert.deepEqual(rows, [["V1.1.1", "SAST"]]);
 });
 
 test("public file questions record answers without excluding file controls", () => {
