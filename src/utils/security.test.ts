@@ -25,6 +25,7 @@ import { getCurrentUserName, parseActivityLogs, setCurrentUserName } from "./act
 import { asvsChapters, asvsRequirements, asvsTriageQuestions } from "../data/asvsData";
 import { applyTriageAnswers, migrateAsvsRequirements, migrateStoredAsvsWorkspaces } from "./asvsTriage";
 import { englishTriageQuestions } from "../data/asvsTriageEnglish";
+import { asvsVerificationMethods } from "../data/asvsVerificationMethods";
 import { guideChapterDescriptions, guideTopics } from "../data/userGuide";
 import { AnalysisVersionSnapshot } from "../types/versioning";
 import FileSaver from "file-saver";
@@ -34,6 +35,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LanguageProvider, useLanguage } from "../context/LanguageContext";
 import { UserGuide } from "../components/UserGuide";
+import { VerificationMethods } from "../components/VerificationMethods";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { evaluateProjectCategorization, projectCategorizationQuestions } from "../data/projectCategorizationData";
 import { englishCategorizationQuestions } from "../data/projectCategorizationEnglish";
@@ -250,6 +252,36 @@ test("translated triage questions preserve scope and identifiers", () => {
   });
 });
 
+test("workbook verification methods cover the canonical ASVS requirements", () => {
+  assert.deepEqual(Object.keys(asvsVerificationMethods).sort(), asvsRequirements.map(req => req.id).sort());
+  assert.deepEqual(asvsVerificationMethods["V1.1.1"], ["SAST", "DAST"]);
+  assert.deepEqual(asvsVerificationMethods["V11.2.1"], ["SAST", "SCA"]);
+  assert.deepEqual(asvsVerificationMethods["V13.1.2"], ["Documentation", "Performance test"]);
+  assert.deepEqual(asvsVerificationMethods["V12.2.1"], [null, null]);
+  assert.deepEqual(asvsVerificationMethods["V17.2.5"], [null, null]);
+});
+
+test("verification method details display both workbook values or mark them unspecified", () => {
+  const render = (requirementId: string) => renderToStaticMarkup(
+    createElement(LanguageProvider, null, createElement(VerificationMethods, { requirementId })),
+  );
+  assert.match(render("V1.1.1"), /SAST/);
+  assert.match(render("V1.1.1"), /DAST/);
+  assert.equal((render("V12.2.1").match(/Neuvedená/g) || []).length, 2);
+});
+
+test("public file questions record answers without excluding file controls", () => {
+  const questions = asvsTriageQuestions.filter(question => question.informational);
+  assert.deepEqual(questions.map(question => question.id), ["triage-public-file-upload", "triage-public-file-retrieval"]);
+  const requirements = asvsRequirements.filter(req => req.chapterId === 5).map(req => ({
+    ...req, status: "Implemented" as const, notes: "Evidence",
+  }));
+  for (const answer of [true, false]) {
+    const answers = Object.fromEntries(questions.map(question => [question.id, answer]));
+    assert.deepEqual(applyTriageAnswers(requirements, answers), requirements);
+  }
+});
+
   test("new ASVS controls begin pending and unsafe absence-of-protection rules are not automatic", () => {
     assert.ok(asvsRequirements.every(requirement => requirement.status === "Pending"));
     for (const id of ["triage-key-vault", "triage-security-events", "triage-deserialization", "triage-concurrency", "triage-mfa", "triage-stateless-sessions"]) {
@@ -376,7 +408,8 @@ test("exports localized report labels without changing chapter names or project 
       assert.ok(csv.includes(requirement.chapterName!));
       assert.ok(csv.includes("\"'=poznámka používateľa\""));
 
-      await exportASVSToExcel([requirement], {
+      const missingMethods = asvsRequirements.find(req => req.id === "V12.2.1")!;
+      await exportASVSToExcel([requirement, missingMethods], {
         language, analysisId: "test", analysisName: "Projekt", includeThreats: false
       });
       const workbook = new ExcelJS.Workbook();
@@ -386,6 +419,10 @@ test("exports localized report labels without changing chapter names or project 
       const details = workbook.getWorksheet(language === "sk" ? "AVERT ASVS 5.0 Požiadavky" : "AVERT ASVS 5.0 Requirements");
       assert.ok(summary);
       assert.ok(details);
+      assert.equal(details.getCell("H2").value, "SAST");
+      assert.equal(details.getCell("M2").value, "DAST");
+      assert.equal(details.getCell("H3").value, "");
+      assert.equal(details.getCell("M3").value, "");
       assert.equal(summary.getCell("A3").value, language === "sk" ? "Názov projektu / analýzy:" : "Project / analysis name:");
       assert.equal(summary.getCell("A12").value, language === "sk" ? "Identifikované bezpečnostné nedostatky (Gaps)" : "Identified security gaps");
       const chapterHeader = summary.getRows(1, summary.rowCount)?.find(row => row.getCell(1).value === (language === "sk" ? "Kapitola" : "Chapter"));

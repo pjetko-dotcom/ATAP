@@ -5,6 +5,13 @@ sekcie **Nevydané** a pri vydaní sa presunú pod číslo príslušnej verzie.
 
 ## Nevydané
 
+## 1.4.4 — 2026-12-11
+
+- Doplnené primárne a sekundárne metódy overenia ASVS podľa dodaného zošita,
+  vrátane Excel exportu; chýbajúce metódy sa nedopĺňajú odhadom.
+- Otázky o verejnom nahrávaní a získavaní súborov zaznamenávajú odpovede
+  bez automatického vylúčenia požiadaviek.
+
 ## 1.4.3 — 2026-12-06
 
 - Register hrozieb ponecháva tabuľke minimálny priestor a na menších

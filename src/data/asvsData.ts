@@ -51,6 +51,7 @@ export interface ASVSTriageQuestion {
   sectionId?: string;
   reqIds?: string[];
   affectsLabel: string;
+  informational?: boolean;
 }
 
 export const asvsChapters: ASVSChapter[] = [
@@ -820,6 +821,30 @@ export const asvsSections: ASVSSection[] = [
 
 const triageQuestionCatalog: ASVSTriageQuestion[] = [
   {
+    "id": "triage-public-file-upload",
+    "category": "Verejné nahrávanie súborov",
+    "question": "Umožňuje aplikácia verejné nahrávanie súborov?",
+    "description": "Odpoveď sa iba zaznamená. Neverejné nahrávanie môže naďalej vyžadovať overenie príslušných kontrol.",
+    "targetScope": "custom",
+    "chapterId": 5,
+    "sectionId": "V5.2",
+    "reqIds": [],
+    "affectsLabel": "Iba informácia",
+    "informational": true
+  },
+  {
+    "id": "triage-public-file-retrieval",
+    "category": "Verejné získavanie súborov",
+    "question": "Umožňuje aplikácia verejné získavanie súborov?",
+    "description": "Odpoveď sa iba zaznamená. Neverejné sťahovanie môže naďalej vyžadovať overenie príslušných kontrol.",
+    "targetScope": "custom",
+    "chapterId": 5,
+    "sectionId": "V5.4",
+    "reqIds": [],
+    "affectsLabel": "Iba informácia",
+    "informational": true
+  },
+  {
     "id": "triage-webrtc",
     "category": "WebRTC & Real-Time Media",
     "question": "Používa aplikácia technológiu WebRTC (P2P audio/video/dátové kanály, STUN/TURN servery)?",
@@ -1260,6 +1285,7 @@ const triageQuestionCatalog: ASVSTriageQuestion[] = [
 
 // Only rules whose entire target is specific to the stated technology are automatic.
 const safeTriageIds = new Set([
+  "triage-public-file-upload", "triage-public-file-retrieval",
   "triage-webrtc", "triage-oauth-oidc", "triage-jwt-tokens",
   "triage-oauth-auth-server", "triage-openid-provider", "triage-oauth-client",
   "triage-oauth-resource-server", "triage-oidc-client",

@@ -179,8 +179,8 @@ export function ASVSTriageModal({
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">
                 {t(
-                  "„Áno“ a „Neviem“ sa uložia okamžite. „Nie“ znamená, že ste overili neprítomnosť danej technológie alebo funkcie v celom posudzovanom rozsahu vrátane komponentov tretích strán; N/A sa použije až po vašom výslovnom potvrdení.",
-                  "“Yes” and “Don't know” are saved immediately. “No” means you have verified the technology or feature is absent across the assessed boundary, including third-party components; N/A is applied only after your explicit confirmation.",
+                  "Pri otázkach s dopadom na rozsah sa N/A použije až po výslovnom potvrdení neprítomnosti technológie v celom rozsahu. Informačné otázky iba zaznamenávajú odpoveď.",
+                  "For scoping questions, N/A is applied only after explicit confirmation that the technology is absent throughout the boundary. Informational questions only record the answer.",
                 )}
               </p>
               <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
@@ -212,8 +212,8 @@ export function ASVSTriageModal({
                 </h4>
                 <p className="mt-1 text-sm leading-relaxed text-blue-900">
                   {t(
-                    "Prejdite otázky jednu po druhej. Pri každej si pozrite príklad a počet dotknutých kontrol; odpoveď možno kedykoľvek zmeniť.",
-                    "Go through the questions one at a time. Review each example and affected-control count; you can change an answer at any time.",
+                    "Prejdite otázky jednu po druhej. Pri otázkach s dopadom na rozsah si pozrite dotknuté kontroly; odpoveď možno kedykoľvek zmeniť.",
+                    "Go through the questions one at a time. Review affected controls for scoping questions; you can change an answer at any time.",
                   )}
                 </p>
               </div>
@@ -229,7 +229,9 @@ export function ASVSTriageModal({
                     {eligibleQuestions.length}
                   </span>
                   <span>
-                    {t("Áno/Neviem hneď · Nie po potvrdení", "Yes/Don't know now · No after confirmation")}
+                    {currentQuestion.informational
+                      ? t("Iba zaznamenanie odpovede", "Answer recorded only")
+                      : t("Áno/Neviem hneď · Nie po potvrdení", "Yes/Don't know now · No after confirmation")}
                   </span>
                 </div>
                 <progress
@@ -297,7 +299,10 @@ export function ASVSTriageModal({
                             onSetAnswer(currentQuestion.id, true);
                           }
                           if (option.value === "no") {
-                            if (triageAnswers[currentQuestion.id] === false) {
+                            if (currentQuestion.informational) {
+                              setPendingNoQuestionId(null);
+                              onSetAnswer(currentQuestion.id, false);
+                            } else if (triageAnswers[currentQuestion.id] === false) {
                               setPendingNoQuestionId(null);
                             } else {
                               setPendingNoQuestionId(currentQuestion.id);
@@ -316,7 +321,7 @@ export function ASVSTriageModal({
                 </div>
               </fieldset>
 
-              <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+              {!currentQuestion.informational && <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
                 <p className="text-sm font-semibold text-slate-800">
                   {t("Dotknuté kontroly v analýze", "Affected controls in the analysis")}
                 </p>
@@ -409,11 +414,14 @@ export function ASVSTriageModal({
                     </>
                   );
                 })()}
-              </div>
+              </div>}
 
               <p className="mt-4 text-xs text-slate-600">
                 <CircleHelp size={14} className="mr-1 inline" aria-hidden="true" />
-                {t(
+                {currentQuestion.informational ? t(
+                  "Odpoveď nemení rozsah ani stav požiadaviek.",
+                  "This answer does not change requirement scope or status.",
+                ) : t(
                   "„Áno“ a „Neviem“ sa uložia okamžite. „Nie“ sa použije až po potvrdení; výber môžete zrušiť alebo zmeniť.",
                   "“Yes” and “Don't know” are saved immediately. “No” is applied only after confirmation; you can cancel or change the selection.",
                 )}

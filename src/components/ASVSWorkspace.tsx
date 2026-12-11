@@ -42,6 +42,7 @@ import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useAnalysisVersion } from "../context/AnalysisVersionContext";
 import { HelpTooltip } from "./HelpTooltip";
 import { VerificationHintTooltip } from "./VerificationHintTooltip";
+import { VerificationMethods } from "./VerificationMethods";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { getVerificationGuide } from "../utils/verificationGuide";
 import { getEnglishTriageQuestion } from "../data/asvsTriageEnglish";
@@ -1173,7 +1174,7 @@ export function ASVSWorkspace() {
                     {answer === false ? (
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-slate-600 bg-white px-2.5 py-1 rounded-md border border-slate-300 flex items-center gap-1 shadow-xs">
-                          <Ban size={13} className="text-slate-500" /> {t("Kontroly označené ako N/A", "Controls marked N/A")}
+                          <Ban size={13} className="text-slate-500" /> {triageQ.informational ? t("Nie — zaznamenané", "No — recorded") : t("Kontroly označené ako N/A", "Controls marked N/A")}
                         </span>
                         <button
                           onClick={() => resetTriageAnswer(triageQ.id)}
@@ -1194,10 +1195,14 @@ export function ASVSWorkspace() {
                           }`}
                         >
                           <Check size={13} />
-                          <span>{t("Relevantné", "Relevant")}</span>
+                          <span>{triageQ.informational ? t("Áno", "Yes") : t("Relevantné", "Relevant")}</span>
                         </button>
                         <button
                           onClick={() => {
+                            if (triageQ.informational) {
+                              setTriageAnswer(triageQ.id, false);
+                              return;
+                            }
                             const ids = getRequirementsForTriage(triageQ, reqs);
                             if (window.confirm(t(
                               `Potvrdzujete, že technológia v celom rozsahu nie je použitá? N/A: ${ids.join(", ")}. Ak neviete, nepotvrdzujte.`,
@@ -1205,10 +1210,10 @@ export function ASVSWorkspace() {
                             ))) setTriageAnswer(triageQ.id, false);
                           }}
                           className="px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-700 border border-slate-200 hover:border-red-300 hover:text-red-700 hover:bg-red-50/50 transition-colors cursor-pointer flex items-center gap-1"
-                          title={t("Označiť celú oblasť ako nepotrebnú (N/A)", "Mark the entire area not applicable (N/A)")}
+                          title={triageQ.informational ? t("Zaznamenať odpoveď bez zmeny rozsahu", "Record the answer without changing scope") : t("Označiť celú oblasť ako nepotrebnú (N/A)", "Mark the entire area not applicable (N/A)")}
                         >
                           <Ban size={13} />
-                          <span>{t("Nie je relevantné (N/A)", "Not applicable (N/A)")}</span>
+                          <span>{triageQ.informational ? t("Nie", "No") : t("Nie je relevantné (N/A)", "Not applicable (N/A)")}</span>
                         </button>
                       </>
                     )}
@@ -1560,9 +1565,10 @@ export function ASVSWorkspace() {
                                           {t("Metodika overenia kontroly", "Control verification guidance")} ({req.id})
                                         </h4>
                                         <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                                          {guide.method}
+                                          {t("Orientačná pomôcka", "Illustrative guidance")}
                                         </span>
                                       </div>
+                                      <div className="mb-2"><VerificationMethods requirementId={req.id} /></div>
 
                                       <div className="bg-blue-50/40 rounded-lg p-3.5 border border-blue-100 text-xs space-y-3">
                                         {/* Kľúčová otázka */}
@@ -1791,7 +1797,7 @@ export function ASVSWorkspace() {
                           </button>
                           {guide && (
                             <div id={`mobile-details-${req.id}`} className="mt-3 space-y-3 rounded-lg border border-blue-100 bg-blue-50/50 p-3 text-xs">
-                              <p className="font-bold text-blue-800">{guide.method}</p>
+                              <VerificationMethods requirementId={req.id} />
                               <div>
                                 <p className="font-semibold text-slate-700">{t("Kľúčová otázka", "Key question")}</p>
                                 <p className="mt-1 text-slate-600">{guide.keyQuestion}</p>

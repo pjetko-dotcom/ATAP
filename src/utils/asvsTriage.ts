@@ -77,7 +77,7 @@ export function applyTriageAnswers(
 ): ASVSRequirement[] {
   const rulesByRequirement = new Map<string, string[]>();
   for (const question of questions) {
-    if (answers[question.id] !== false) continue;
+    if (question.informational || answers[question.id] !== false) continue;
     for (const id of getRequirementsForTriage(question, [...requirements])) {
       const rules = rulesByRequirement.get(id) || [];
       rules.push(question.id);

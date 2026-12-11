@@ -157,6 +157,12 @@ Podrobnosti o vývoji a aktuálnych príkazoch nájdete v
 
 ## 🛡️ Kľúčové Funkcie Platformy
 
+### Verzia 1.4.4
+
+ASVS zobrazuje primárne a sekundárne overovacie metódy z dodaného zošita a
+exportuje ich do Excelu. Otázky o verejnom nahrávaní a získavaní súborov sú
+informačné a automaticky nemenia rozsah požiadaviek.
+
 ### Verzia 1.4.3
 
 Register hrozieb ponecháva tabuľke dostatok priestoru a umožňuje posúvanie aj

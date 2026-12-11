@@ -1,6 +1,8 @@
 import { asvsTriageQuestions, type ASVSTriageQuestion } from "./asvsData";
 
 const translations: Record<string, [string, string, string]> = {
+  "triage-public-file-upload": ["Public file uploads", "Does the application allow public file uploads?", "The answer is recorded only. Non-public uploads may still require the relevant controls to be assessed."],
+  "triage-public-file-retrieval": ["Public file retrieval", "Does the application allow public file retrieval?", "The answer is recorded only. Non-public downloads may still require the relevant controls to be assessed."],
   "triage-webrtc": ["WebRTC & Real-Time Media", "Does the application use WebRTC (P2P audio/video/data channels, STUN/TURN servers)?", "If the application has no real-time P2P audio/video transfer or WebRTC signalling, all V17 controls are irrelevant."],
   "triage-oauth-oidc": ["OAuth 2.0 and OpenID Connect", "Does the application use OAuth 2.0 or OpenID Connect (OIDC)?", "If the application does not support OAuth 2.0/OIDC authorization, delegation or federated login, chapter V10 is irrelevant."],
   "triage-oauth-auth-server": ["OAuth 2.0 Authorization Server", "Is an OAuth authorization server part of the assessed system?", "Include a provider operated by another team if it is within the agreed assessment boundary. If unsure, choose I don't know."],
@@ -53,7 +55,7 @@ export function getEnglishTriageQuestion(question: ASVSTriageQuestion): ASVSTria
     category,
     question: translatedQuestion,
     description,
-    affectsLabel: question.affectsLabel.replace(/požiadav(?:iek|ky|ka)/, "requirements"),
+    affectsLabel: question.informational ? "Informational only" : question.affectsLabel.replace(/požiadav(?:iek|ky|ka)/, "requirements"),
   };
 }
 

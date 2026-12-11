@@ -6,6 +6,7 @@ import { calculateAsvsCoverage } from "./asvsMetrics";
 import { getInitialThreatsForAnalysis, summarizeThreats, type Threat } from "./threatModel";
 import { reportText, type ReportLanguage } from "./reportLanguage";
 import { formatTriageReason } from "./asvsTriage";
+import { asvsVerificationMethods } from "../data/asvsVerificationMethods";
 
 export interface ExportOptions {
   analysisId?: string;
@@ -295,11 +296,12 @@ export async function exportASVSToExcel(
     { header: t("Popis bezpečnostnej požiadavky", "Security requirement description"), key: "description", width: 55 },
     { header: t("Stav overenia", "Verification status"), key: "status", width: 16 },
     { header: t("Dôvod vylúčenia / Triáž", "Exclusion reason / triage"), key: "triageReason", width: 28 },
-    { header: t("Odporúčaná metóda overenia", "Recommended verification method"), key: "verificationMethod", width: 24 },
+    { header: t("Primárna metóda overenia", "Primary verification method"), key: "verificationMethod", width: 24 },
     { header: t("Kľúčová otázka overenia", "Key verification question"), key: "keyQuestion", width: 45 },
     { header: t("Poznámky audítora a evidencia", "Auditor notes and evidence"), key: "notes", width: 45 },
     { header: "CWE", key: "cwe", width: 14 },
-    { header: "NIST SP 800-53", key: "nist", width: 16 }
+    { header: "NIST SP 800-53", key: "nist", width: 16 },
+    { header: t("Sekundárna metóda overenia", "Secondary verification method"), key: "verificationMethodSecondary", width: 24 }
   ];
 
   reqSheet.columns = columns;
@@ -336,7 +338,8 @@ export async function exportASVSToExcel(
       description: req.description || "",
       status: req.status || "Pending",
       triageReason: formatTriageReason(req, language) || (reqAny.triageExcluded ? t("Vylúčené na základe dotazníka", "Excluded based on the questionnaire") : ""),
-      verificationMethod: reqAny.verificationMethod || guide.method,
+      verificationMethod: asvsVerificationMethods[req.id]?.[0] ?? "",
+      verificationMethodSecondary: asvsVerificationMethods[req.id]?.[1] ?? "",
       keyQuestion: guide.keyQuestion || "",
       notes: req.notes || "",
       cwe: reqAny.cwe || "",
@@ -356,6 +359,7 @@ export async function exportASVSToExcel(
     row.getCell("description").alignment = { vertical: "top", horizontal: "left", wrapText: true };
     row.getCell("triageReason").alignment = { vertical: "top", horizontal: "left", wrapText: true };
     row.getCell("verificationMethod").alignment = { vertical: "top", horizontal: "left", wrapText: true };
+    row.getCell("verificationMethodSecondary").alignment = { vertical: "top", horizontal: "left", wrapText: true };
     row.getCell("keyQuestion").alignment = { vertical: "top", horizontal: "left", wrapText: true };
     row.getCell("notes").alignment = { vertical: "top", horizontal: "left", wrapText: true };
 

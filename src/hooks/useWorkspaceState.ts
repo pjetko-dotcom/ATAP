@@ -306,7 +306,7 @@ export function useWorkspaceState(analysisId: string | undefined) {
 
   /**
    * Set answer to a triage question.
-   * If isRelevant === false, marks all affected requirements as "N/A" (nepotrebné) with a reason.
+   * A negative answer applies the question's automatic scope rule, if it has one.
    */
   const setTriageAnswer = (questionId: string, isRelevant: boolean) => {
     const question = asvsTriageQuestions.find(q => q.id === questionId);

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Lightbulb, CheckCircle2, Search, ExternalLink, HelpCircle } from "lucide-react";
 import { getVerificationGuide, VerificationGuide } from "../utils/verificationGuide";
 import { useLanguage } from "../context/LanguageContext";
+import { VerificationMethods } from "./VerificationMethods";
 
 interface VerificationHintTooltipProps {
   req: {
@@ -49,9 +50,9 @@ export function VerificationHintTooltip({ req, children }: VerificationHintToolt
               </span>
               <div>
                 <h4 className="text-xs font-bold text-slate-800">{t(`Ako overiť požiadavku ${req.id}?`, `How to verify requirement ${req.id}?`)}</h4>
-                <p className="text-[10px] text-amber-700 font-medium">{guide.method}</p>
               </div>
             </div>
+            <div className="mb-3"><VerificationMethods requirementId={req.id} /></div>
             <span className="text-[9px] px-2 py-0.5 bg-slate-100 text-slate-600 rounded font-mono">
               ASVS 5.0
             </span>
